@@ -2035,22 +2035,12 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             });
         }
 
-        // High-Volatility Multiplier Weighting strictly bounded by current gamePool availableBalance
+        // Direct pool-bounded payout without shrinking calculated spin wins
         function gzApplyHighVolatility(rawWin, bet) {
             const w = Number(rawWin || 0);
             if (!(w > 0)) return 0;
-            const roll = gzSecureRandom();
-            let mult = 1.0;
-            if (roll < 0.65) {
-                mult = 0.35 + (gzSecureRandom() * 0.45);
-            } else if (roll < 0.90) {
-                mult = 1.15 + (gzSecureRandom() * 0.65);
-            } else {
-                mult = 2.20 + (gzSecureRandom() * 1.80);
-            }
-            const scaled = Number((w * mult).toFixed(2));
             const poolCap = Math.max(0, Number(gzSharedPool.availableBalance || 0));
-            return Number(Math.min(scaled, poolCap).toFixed(2));
+            return Number(Math.min(w, poolCap).toFixed(2));
         }
 
         auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(err => console.log(err));
@@ -4260,7 +4250,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                             if (approvedWin > 0) {
                                 document.getElementById("bk-win-display").innerText = bkFormatDecimal(approvedWin);
                                 statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${bkFormatDecimal(approvedWin)} কয়েন`;
-                                db.ref(uidRef + '/balance').transaction(cur => (cur || 0) + approvedWin);
+                                db.ref(uidRef + '/balance').transaction(cur => Number((Number(cur || 0) + Number(approvedWin || 0)).toFixed(2)));
                                 db.ref(uidRef + '/boxingKingWins').transaction(w => (w || 0) + 1);
                             } else {
                                 document.getElementById("bk-win-display").innerText = "0.00";
@@ -4685,7 +4675,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                             if (approvedWin > 0) {
                                 document.getElementById("fk-win-display").innerText = fkFormatDecimal(approvedWin);
                                 statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${fkFormatDecimal(approvedWin)} কয়েন`;
-                                db.ref(uidRef + '/balance').transaction(cur => (cur || 0) + approvedWin);
+                                db.ref(uidRef + '/balance').transaction(cur => Number((Number(cur || 0) + Number(approvedWin || 0)).toFixed(2)));
                                 db.ref(uidRef + '/flagKingWins').transaction(w => (w || 0) + 1);
                             } else {
                                 document.getElementById("fk-win-display").innerText = "0.00";
@@ -4858,7 +4848,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
            a valid same-symbol path starts in column 1 and reaches column 3. */
         const cgBoard=document.getElementById('cg-board');
         function cgFmt(n){return (Math.round((Number(n||0)+Number.EPSILON)*100)/100).toFixed(2)}
-        function cgRand(){return CG_ITEMS[Math.floor(Math.random()*CG_ITEMS.length)]}
+        function cgRand(){return CG_ITEMS[gzSecureInt(CG_ITEMS.length)]}
         function cgIdx(r,c){return r*5+c}
         function cgGet(r,c){return cgBoardState[cgIdx(r,c)]}
         function cgSet(r,c,sym){cgBoardState[cgIdx(r,c)]=sym;const cell=document.getElementById('cg-cell-'+cgIdx(r,c));if(cell)cell.querySelector('.cg-symbol').textContent=sym}
@@ -4943,7 +4933,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             if(cgScatterCfg.enabled && cgScatterCfg.chancePct>0){
                 const cellP=cgSolveCellP(cgScatterCfg.chancePct);
                 let count=0;
-                for(let i=0;i<25;i++){if(Math.random()<cellP){cgBoardState[i]=CG_SCATTER;count++}}
+                for(let i=0;i<25;i++){if(gzSecureRandom()<cellP){cgBoardState[i]=CG_SCATTER;count++}}
                 cgScatterHit=count>=3;
             }
             cgRenderBoard();
@@ -5040,7 +5030,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                             updateCgUI();
                             if(approvedCgWin>0){
                                 cgSetStatus((isFree?'⭐ Free Spin উইন: ':'💰 চেইন শেষ! মোট উইন: ')+cgFmt(approvedCgWin)+' কয়েন','#ffcc00');
-                                db.ref('users/'+currentUser.uid+'/balance').transaction(v=>Number(v||0)+approvedCgWin);
+                                db.ref('users/'+currentUser.uid+'/balance').transaction(v=>Number((Number(v||0) + Number(approvedCgWin || 0)).toFixed(2)));
                                 db.ref('users/'+currentUser.uid+'/colorGemsWins').transaction(v=>(v||0)+1);
                                 if(isFree)cgFree.sessionWin=+(cgFree.sessionWin+approvedCgWin).toFixed(2);
                             } else {
@@ -5258,7 +5248,7 @@ function rbLockAndSpin(){
                         if(approvedPayout>0){
                             document.getElementById('rb-status').innerText='🎉 WIN! +'+approvedPayout.toFixed(2)+' কয়েন';
                             rbBeep(880,.22);
-                            db.ref('users/'+currentUser.uid+'/balance').transaction(v=>(v||0)+approvedPayout);
+                            db.ref('users/'+currentUser.uid+'/balance').transaction(v=>Number((Number(v||0)+approvedPayout).toFixed(2)));
                             db.ref('users/'+currentUser.uid+'/wins').transaction(v=>(v||0)+1);
                         } else {
                             document.getElementById('rb-status').innerText='❌ ফলাফল: '+rbColorLabel(shared.result);
@@ -5272,7 +5262,6 @@ function rbLockAndSpin(){
                     rbBeep(shared.result==='black'?120:shared.result==='white'?700:220,.22);
                 }
                 db.ref('users/'+currentUser.uid+'/games').transaction(v=>(v||0)+1);
-                if(win) db.ref('users/'+currentUser.uid+'/wins').transaction(v=>(v||0)+1);
 
                 rbSpinning=false;
                 rbPendingBet=null;
