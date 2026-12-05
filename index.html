@@ -1991,8 +1991,10 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         const auth = firebase.auth();
         const db = firebase.database();
 
-        // ===== 80/20 SHARED PRIZE POOL & HIGH-VOLATILITY ENGINE =====
+        // ===== 80/20 SHARED PRIZE POOL & HIGH-VOLATILITY ENGINE (STRICT SYNC) =====
         let gzSharedPool = { availableBalance: 0, companyProfit: 0 };
+        let gzUserBonusState = { hasPendingBonusTurnover: false };
+
         db.ref('gamePool').on('value', function(snap) {
             const val = snap.val();
             if (val) {
@@ -2001,9 +2003,15 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             }
         });
 
+        function gzIsPlayingWithBonus() {
+            return gzUserBonusState.hasPendingBonusTurnover === true;
+        }
+
         function gzPoolAddBet(betAmount) {
             const amt = Number(betAmount || 0);
             if (!(amt > 0)) return;
+            // Free bonus bets must NOT inflate the real Shared Prize Pool
+            if (gzIsPlayingWithBonus()) return;
             db.ref('gamePool/availableBalance').transaction(cur => {
                 return Number((Math.max(0, Number(cur || 0)) + amt).toFixed(2));
             }).catch(() => {});
@@ -2015,13 +2023,11 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             let actualWin = 0;
             db.ref('gamePool/availableBalance').transaction(cur => {
                 const avail = Math.max(0, Number(cur || 0));
-                if (avail <= 0.5) {
+                if (avail <= 0) {
                     actualWin = 0;
-                    return avail;
+                    return 0;
                 }
-                // Cap single hit to max 45% of available pool so 1 user doesn't empty the whole fund in 1 click
-                const maxSingleHit = Math.max(1, Number((avail * 0.45).toFixed(2)));
-                actualWin = Number(Math.min(want, avail, maxSingleHit).toFixed(2));
+                actualWin = Number(Math.min(want, avail).toFixed(2));
                 return Number(Math.max(0, avail - actualWin).toFixed(2));
             }, (err, committed) => {
                 if (!committed || err) { onResult(0); return; }
@@ -2029,26 +2035,21 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             });
         }
 
-        // High-Volatility Multiplier Weighting (65% small drops, 25% medium climbs, 10% breakout hits)
+        // High-Volatility Multiplier Weighting strictly bounded by current gamePool availableBalance
         function gzApplyHighVolatility(rawWin, bet) {
             const w = Number(rawWin || 0);
-            const b = Number(bet || 1);
             if (!(w > 0)) return 0;
             const roll = gzSecureRandom();
             let mult = 1.0;
             if (roll < 0.65) {
-                // 65% bucket: gradual drop / small partial return
-                mult = 0.35 + (gzSecureRandom() * 0.45); // 0.35x - 0.80x
+                mult = 0.35 + (gzSecureRandom() * 0.45);
             } else if (roll < 0.90) {
-                // 25% bucket: medium climb
-                mult = 1.15 + (gzSecureRandom() * 0.65); // 1.15x - 1.80x
+                mult = 1.15 + (gzSecureRandom() * 0.65);
             } else {
-                // 10% bucket: breakout big hit
-                mult = 2.20 + (gzSecureRandom() * 1.80); // 2.20x - 4.00x
+                mult = 2.20 + (gzSecureRandom() * 1.80);
             }
             const scaled = Number((w * mult).toFixed(2));
-            // Never exceed available shared pool
-            const poolCap = Math.max(0, Number((gzSharedPool.availableBalance * 0.45).toFixed(2)));
+            const poolCap = Math.max(0, Number(gzSharedPool.availableBalance || 0));
             return Number(Math.min(scaled, poolCap).toFixed(2));
         }
 
@@ -2172,7 +2173,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const crashPoint = Number.isFinite(Number(sharedCrashPoint))
                 ? Number(Number(sharedCrashPoint).toFixed(2))
                 : getSecureRandomCrashPoint();
-            const flightMs = Math.min(100000, Math.max(0, calculateTimeFromMultiplier(crashPoint) * 1000));
+            const flightMs = Math.min(2000000, Math.max(0, calculateTimeFromMultiplier(crashPoint) * 1000));
             return { roundIndex:safeRoundIndex, state:'flying', roundStartAt:startAt,
                 crashPoint:crashPoint, crashAtMs:startAt+flightMs,
                 createdAt:firebase.database.ServerValue.TIMESTAMP };
@@ -3164,6 +3165,12 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     const data = snapshot.val();
                     if (data) {
                         currentBalance = data.balance || 0;
+                        const bt = data.bonusTurnover || {};
+                        const req = Math.max(0, Number(bt.required || 0));
+                        const comp = Math.min(req, Math.max(0, Number(bt.completed || 0)));
+                        const claimedBonus = Math.max(0, Number(bt.claimedBonusTotal || 0));
+                        // True only when user claimed a bonus and still has pending bonus turnover
+                        gzUserBonusState.hasPendingBonusTurnover = (claimedBonus > 0 && bt.status === 'pending' && (req - comp) > 0 && currentBalance >= 1);
                         updateSharedBalanceUI();
                     } else if (!window.gzSigningUp) {
                         db.ref('users/' + user.uid).update({
@@ -3217,15 +3224,14 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const cap = Number(raw);
             aviatorMaxMultiplier = raw !== null && raw !== undefined && raw !== '' &&
                 Number.isFinite(cap) && cap >= 1.01
-                ? Math.min(38.94, Number(cap.toFixed(2))) : null;
+                ? Math.min(1000.00, Number(cap.toFixed(2))) : null;
         }, function(error) {
             console.warn('Aviator config unavailable; using natural random distribution.', error);
         });
 
         function getSecureRandomCrashPoint() {
-            // Pool-aware High-Volatility Aviator Crash Point:
-            // Checks available shared pool vs total active bets so the pool never goes negative.
-            const naturalMax = 1 + Math.pow(100, 1.25) * 0.12;
+            // Pure Random Aviator Crash Point up to 1000x, strictly guarded by Shared Prize Pool
+            const naturalMax = 1000.00;
             let max = Math.max(1.01, Math.min(naturalMax,
                 aviatorMaxMultiplier === null ? naturalMax : aviatorMaxMultiplier));
 
@@ -3237,31 +3243,17 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             }
             const availPool = Math.max(0, Number(gzSharedPool.availableBalance || 0));
 
-            if (totalRoundBet > 0) {
-                // Safe ceiling based on available shared prize pool (including current round bets)
-                const effectivePool = availPool + (totalRoundBet * 0.80);
-                const poolSafeCap = Math.max(1.01, Number((effectivePool / totalRoundBet).toFixed(2)));
+            if (availPool <= 0) {
+                max = 1.01;
+            } else if (totalRoundBet > 0) {
+                const poolSafeCap = Math.max(1.01, Number((availPool / totalRoundBet).toFixed(2)));
                 max = Math.min(max, poolSafeCap);
-            } else if (availPool < 20) {
-                // When pool is nearly empty and no bets, keep multipliers conservative
-                max = Math.min(max, 1.85);
             }
 
-            // High-volatility distribution: ~65% crash low (1.00x-1.65x), ~25% mid (1.66x-3.50x), ~10% high spike
-            const bucket = getSecureRandom01();
-            let point = 1.00;
-            if (bucket < 0.65) {
-                point = 1.00 + (getSecureRandom01() * Math.min(0.65, max - 1.00));
-            } else if (bucket < 0.90) {
-                const lowB = Math.min(1.66, max);
-                const highB = Math.min(3.80, max);
-                point = lowB + (getSecureRandom01() * Math.max(0, highB - lowB));
-            } else {
-                const r = Math.min(0.999999999, Math.max(0, getSecureRandom01()));
-                const raw = 1.80 / (1 - r * (1 - 1.80 / Math.max(1.81, max)));
-                point = Math.min(max, raw);
-            }
-            return Math.max(1.00, Math.min(max, Number((Math.floor(point * 100) / 100).toFixed(2))));
+            // Pure heavy-tailed random curve: any multiplier from 1.00x up to 1000.00x (500x, 1000x possible when pool allows)
+            const r = Math.min(0.999999999, Math.max(0, getSecureRandom01()));
+            const raw = 1.00 / (1 - r * (1 - 1.00 / Math.max(1.01, max)));
+            return Math.max(1.00, Math.min(max, Number((Math.floor(raw * 100) / 100).toFixed(2))));
         }
 
         function calculateMultiplierFromTime(seconds) {
@@ -3688,7 +3680,28 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     advanceAviatorRoundState();
                 }
                 const calculatedMult = calculateMultiplierFromTime(Math.min(flyElapsed, totalFlightTimeNeeded));
-                currentLocalMult = Math.min(calculatedMult, targetCrashPoint);
+                let liveTotalBet = 0;
+                if (liveRealBets && typeof liveRealBets === 'object') {
+                    Object.values(liveRealBets).forEach(b => {
+                        if (b && b.status === 'active' && Number(b.amount) > 0) liveTotalBet += Number(b.amount);
+                    });
+                }
+                if (betRoundIndex === currentRoundIndex && !hasCashedOut && Number(activeBet) > 0) {
+                    liveTotalBet = Math.max(liveTotalBet, Number(activeBet));
+                }
+                const availNow = Math.max(0, Number(gzSharedPool.availableBalance || 0));
+                let poolCrashMult = targetCrashPoint;
+                if (liveTotalBet > 0) {
+                    const maxMultFromPool = Math.max(1.00, Number((availNow / liveTotalBet).toFixed(2)));
+                    poolCrashMult = Math.min(poolCrashMult, maxMultFromPool);
+                } else if (availNow <= 0) {
+                    poolCrashMult = Math.min(poolCrashMult, 1.00);
+                }
+                currentLocalMult = Math.min(calculatedMult, poolCrashMult);
+                if (currentLocalMult <= poolCrashMult && calculatedMult >= poolCrashMult && poolCrashMult < targetCrashPoint) {
+                    roundState.crashPoint = poolCrashMult;
+                    roundState.crashAtMs = now;
+                }
               if (vis) {
                 multiplierDisplay.innerText = currentLocalMult.toFixed(2) + 'x';
                 multiplierDisplay.classList.remove('crashed');
@@ -3745,7 +3758,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 betBtn.innerText = 'প্রসেসিং...';
                 betBtn.disabled = true;
                 const targetCrashPoint = Number(state.crashPoint);
-                const predictedFlightMs = Math.min(100000, Math.max(0, calculateTimeFromMultiplier(targetCrashPoint) * 1000));
+                const predictedFlightMs = Math.min(2000000, Math.max(0, calculateTimeFromMultiplier(targetCrashPoint) * 1000));
                 const betCrashAtMs = Number.isFinite(crashAtMs) ? crashAtMs : (roundStartMs + predictedFlightMs);
                 const totalFlightTimeNeeded = predictedFlightMs / 1000;
                 db.ref('users/' + currentUser.uid).transaction(function(data) {
@@ -3832,13 +3845,34 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     const data = result.snapshot.val() || {};
                     const bet = (data.aviatorBets || {})[roundKey];
                     if (result.committed && bet && bet.status === 'cashed') {
-                        const payoutAmt = Number(bet.payout || 0);
-                        if (payoutAmt > 0) {
-                            db.ref('gamePool/availableBalance').transaction(cur => Number(Math.max(0, Number(cur || 0) - payoutAmt).toFixed(2))).catch(() => {});
+                        const rawPayout = Number(bet.payout || 0);
+                        const betStake = Number(bet.amount || 0);
+                        const profitPart = Math.max(0, rawPayout - betStake);
+                        if (profitPart > 0) {
+                            // Deduct profit strictly from shared prize pool; if pool has less, adjust user balance difference
+                            let approvedProfit = 0;
+                            db.ref('gamePool/availableBalance').transaction(cur => {
+                                const avail = Math.max(0, Number(cur || 0));
+                                approvedProfit = Number(Math.min(profitPart, avail).toFixed(2));
+                                return Number(Math.max(0, avail - approvedProfit).toFixed(2));
+                            }, (poolErr, poolOk) => {
+                                const finalApprovedProfit = (poolOk && !poolErr) ? approvedProfit : 0;
+                                const overCredited = Number(Math.max(0, profitPart - finalApprovedProfit).toFixed(2));
+                                const finalPayout = Number((betStake + finalApprovedProfit).toFixed(2));
+                                if (overCredited > 0) {
+                                    db.ref('users/' + uid + '/balance').transaction(b => Number(Math.max(0, Number(b || 0) - overCredited).toFixed(2))).catch(() => {});
+                                    db.ref('users/' + uid + '/aviatorBets/' + roundKey + '/payout').set(finalPayout).catch(() => {});
+                                }
+                                bet.payout = finalPayout;
+                                syncLocalAviatorBet(currentRoundIndex, bet);
+                                publishLiveBet(currentRoundIndex, {amount: betStake, status: 'cashed', multiplier: Number(bet.multiplier) || 0, payout: finalPayout});
+                                cashoutBannerContainer.innerHTML = '<div class="av-cashout-banner">CASHED OUT ' + finalPayout.toFixed(2) + ' কয়েন (' + Number(bet.multiplier).toFixed(2) + 'x)</div>';
+                            });
+                        } else {
+                            syncLocalAviatorBet(currentRoundIndex, bet);
+                            publishLiveBet(currentRoundIndex, {amount: betStake, status: 'cashed', multiplier: Number(bet.multiplier) || 0, payout: rawPayout});
+                            cashoutBannerContainer.innerHTML = '<div class="av-cashout-banner">CASHED OUT ' + rawPayout.toFixed(2) + ' কয়েন (' + Number(bet.multiplier).toFixed(2) + 'x)</div>';
                         }
-                        syncLocalAviatorBet(currentRoundIndex, bet);
-                        publishLiveBet(currentRoundIndex, {amount: Number(bet.amount) || 0, status: 'cashed', multiplier: Number(bet.multiplier) || 0, payout: Number(bet.payout) || 0});
-                        cashoutBannerContainer.innerHTML = '<div class="av-cashout-banner">CASHED OUT ' + Number(bet.payout).toFixed(2) + ' কয়েন (' + Number(bet.multiplier).toFixed(2) + 'x)</div>';
                     } else if (bet && bet.status === 'lost') {
                         syncLocalAviatorBet(currentRoundIndex, bet);
                         alert('CASH OUT নেওয়ার আগেই রাউন্ড শেষ হয়েছে।');
