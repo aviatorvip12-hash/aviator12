@@ -2035,6 +2035,35 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             });
         }
 
+        // Pool-First Display Guard: if Shared Prize Pool cannot pay, ensure board lands in a genuine non-winning state
+        // so the user NEVER sees a fake/temporary win that later disappears!
+        function gzBreakLeftToRightMatches(boardArr, itemsArr) {
+            if (!Array.isArray(boardArr) || boardArr.length !== 25 || !Array.isArray(itemsArr) || itemsArr.length < 3) return;
+            const col0Syms = new Set();
+            for (let r = 0; r < 5; r++) col0Syms.add(boardArr[r * 5 + 0]);
+            for (let r = 0; r < 5; r++) {
+                const idx1 = r * 5 + 1;
+                if (col0Syms.has(boardArr[idx1])) {
+                    const alt = itemsArr.find(s => !col0Syms.has(s));
+                    if (alt) {
+                        boardArr[idx1] = alt;
+                    } else {
+                        // Fallback: ensure column 2 has no symbols from column 1
+                        const col1Syms = new Set();
+                        for (let r1 = 0; r1 < 5; r1++) col1Syms.add(boardArr[r1 * 5 + 1]);
+                        for (let r2 = 0; r2 < 5; r2++) {
+                            const idx2 = r2 * 5 + 2;
+                            if (col1Syms.has(boardArr[idx2])) {
+                                const alt2 = itemsArr.find(s => !col1Syms.has(s)) || itemsArr[(r2 + 2) % itemsArr.length];
+                                boardArr[idx2] = alt2;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
         // Direct pool-bounded payout without shrinking calculated spin wins
         function gzApplyHighVolatility(rawWin, bet) {
             const w = Number(rawWin || 0);
@@ -4086,6 +4115,10 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
                 if (spinCounter >= 10) {
                     clearInterval(spinInterval);
+                    if (!isBkSandboxTestUser() && Number(gzSharedPool.availableBalance || 0) < Math.max(1, activeBet * 0.5)) {
+                        gzBreakLeftToRightMatches(bkBoardState, BK_ITEMS);
+                        for (let i = 0; i < 25; i++) document.getElementById(`bk-cell-${i}`).innerText = bkBoardState[i];
+                    }
                     allCells.forEach(cell => cell.classList.remove('bk-spinning'));
                     setTimeout(() => {
                         evaluateBkCascade(activeBet);
@@ -4161,7 +4194,17 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 const currentMultiplier = BK_MULTIPLIER_STEPS[bkCurrentMultiplierIndex];
                 const configuredRtp = isBkSandboxTestUser() ? Number(bkConfig.testRtpFactor) : Number(bkConfig.rtpFactor);
                 const rtpFactor = Number.isFinite(configuredRtp) && configuredRtp > 0 ? configuredRtp : 1.0;
-                const stepWin = evalResult.matchUnits * (activeBet * 0.4) * currentMultiplier * rtpFactor;
+                let stepWin = evalResult.matchUnits * (activeBet * 0.4) * currentMultiplier * rtpFactor;
+                if (!isBkSandboxTestUser()) {
+                    const poolRoom = Math.max(0, Number(gzSharedPool.availableBalance || 0) - bkCurrentSpinTotalWin);
+                    if (poolRoom <= 0.01) {
+                        gzBreakLeftToRightMatches(bkBoardState, BK_ITEMS);
+                        for (let i = 0; i < 25; i++) document.getElementById(`bk-cell-${i}`).innerText = bkBoardState[i];
+                        evaluateBkCascade(activeBet);
+                        return;
+                    }
+                    stepWin = Math.min(stepWin, poolRoom);
+                }
 
                 bkCurrentSpinTotalWin += stepWin;
 
@@ -4511,6 +4554,10 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
                 if (spinCounter >= 10) {
                     clearInterval(spinInterval);
+                    if (!isFkSandboxTestUser() && Number(gzSharedPool.availableBalance || 0) < Math.max(1, activeBet * 0.5)) {
+                        gzBreakLeftToRightMatches(fkBoardState, FK_ITEMS);
+                        for (let i = 0; i < 25; i++) document.getElementById(`fk-cell-${i}`).innerText = fkBoardState[i];
+                    }
                     allCells.forEach(cell => cell.classList.remove('fk-spinning'));
                     setTimeout(() => {
                         evaluateFkCascade(activeBet);
@@ -4586,7 +4633,17 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 const currentMultiplier = FK_MULTIPLIER_STEPS[fkCurrentMultiplierIndex];
                 const configuredRtp = isFkSandboxTestUser() ? Number(fkRtpConfig.testRtpFactor) : Number(fkRtpConfig.rtpFactor);
                 const rtpFactor = Number.isFinite(configuredRtp) && configuredRtp > 0 ? configuredRtp : 1.0;
-                const stepWin = evalResult.matchUnits * (activeBet * 0.4) * currentMultiplier * rtpFactor;
+                let stepWin = evalResult.matchUnits * (activeBet * 0.4) * currentMultiplier * rtpFactor;
+                if (!isFkSandboxTestUser()) {
+                    const poolRoom = Math.max(0, Number(gzSharedPool.availableBalance || 0) - fkCurrentSpinTotalWin);
+                    if (poolRoom <= 0.01) {
+                        gzBreakLeftToRightMatches(fkBoardState, FK_ITEMS);
+                        for (let i = 0; i < 25; i++) document.getElementById(`fk-cell-${i}`).innerText = fkBoardState[i];
+                        evaluateFkCascade(activeBet);
+                        return;
+                    }
+                    stepWin = Math.min(stepWin, poolRoom);
+                }
 
                 fkCurrentSpinTotalWin += stepWin;
 
@@ -4930,11 +4987,16 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                3 or more scatters = Free Spin. 1–2 scatters can appear too, with no bonus.
                Scatters never form winning lines. */
             cgScatterHit=false;
-            if(cgScatterCfg.enabled && cgScatterCfg.chancePct>0){
+            const cgAvailPool = Math.max(0, Number(gzSharedPool.availableBalance || 0));
+            const cgCanPay = cgConfig.testMode || cgAvailPool >= 1;
+            if(cgCanPay && cgScatterCfg.enabled && cgScatterCfg.chancePct>0){
                 const cellP=cgSolveCellP(cgScatterCfg.chancePct);
                 let count=0;
                 for(let i=0;i<25;i++){if(gzSecureRandom()<cellP){cgBoardState[i]=CG_SCATTER;count++}}
                 cgScatterHit=count>=3;
+            }
+            if(!cgCanPay){
+                gzBreakLeftToRightMatches(cgBoardState, CG_ITEMS);
             }
             cgRenderBoard();
         }
@@ -4953,7 +5015,12 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const mult=CG_MULTS[Math.min(cascadeNo-1,CG_MULTS.length-1)];
             const factor=cgOwnRtpFactor>0?cgOwnRtpFactor:1;   // Color Gems' own factor, not Boxing King's
             const freeScale=cgFree.active?cgScatterCfg.winMult:1;
-            const stepWin=+(activeBet*mult*Math.max(1,result.indices.length/3)*factor*0.5*freeScale*CG_SYMBOL_PAYOUT_SCALE).toFixed(2);
+            let stepWin=+(activeBet*mult*Math.max(1,result.indices.length/3)*factor*0.5*freeScale*CG_SYMBOL_PAYOUT_SCALE).toFixed(2);
+            if(!cgConfig.testMode){
+                const poolRoom=Math.max(0,+(Number(gzSharedPool.availableBalance||0)-totalWin).toFixed(2));
+                if(poolRoom<=0.01){done(totalWin);return;}
+                stepWin=Math.min(stepWin,poolRoom);
+            }
             totalWin=+(totalWin+stepWin).toFixed(2);
             cgWin=totalWin;
             updateCgUI();
@@ -5210,7 +5277,11 @@ function rbLockAndSpin(){
 
     const bet=rbPendingBet;
     const roundIndex=Math.floor(rbNow()/18000);
-    const shared=rbGetSharedResult(roundIndex);
+    let shared=rbGetSharedResult(roundIndex);
+    if(bet && Number(bet.amount)>0 && Number(gzSharedPool.availableBalance||0) < Number(bet.amount)*2 && shared.result===bet.color){
+        // Pool cannot pay 2x right now: land on BLACK (slot 12) so visual result matches payout honestly
+        shared={slot:12, result:'black'};
+    }
 
     /* Animate first. The result is shared by round number, so every
        connected browser reaches the same Red/Blue/Black result. */
