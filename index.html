@@ -1991,14 +1991,9 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         const auth = firebase.auth();
         const db = firebase.database();
 
-        // ===== CLOSED-LOOP 80/20 PRIZE POOL, POOL CAP, LOSS RECOVERY & PER-ROUND WIN CAP =====
+        // ===== TWO-PHASE 80/20 SHARED PRIZE POOL (PHASE 1: 80% EQUILIBRIUM, PHASE 2: RANDOM SHARED POOL) =====
         let gzSharedPool = { availableBalance: 0, poolCap: 0, companyProfit: 0 };
-        let gzClosedLoopCfg = {
-            maxWinPoolPercent: 20,
-            maxWinMultiplier: 10,
-            lossRecoveryEnabled: true,
-            microWinEnabled: true
-        };
+        let gzUserPoolTarget = 0;
         let gzUserBonusState = { hasPendingBonusTurnover: false };
 
         db.ref('gamePool').on('value', function(snap) {
@@ -2010,35 +2005,19 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             }
         });
 
-        db.ref('config/closedLoopPool').on('value', function(snap) {
-            const c = snap.val() || {};
-            const pct = Number(c.maxWinPoolPercent);
-            const mult = Number(c.maxWinMultiplier);
-            gzClosedLoopCfg.maxWinPoolPercent = Number.isFinite(pct) && pct >= 5 && pct <= 100 ? pct : 20;
-            gzClosedLoopCfg.maxWinMultiplier = Number.isFinite(mult) && mult >= 2 && mult <= 1000 ? mult : 10;
-            gzClosedLoopCfg.lossRecoveryEnabled = c.lossRecoveryEnabled !== false;
-            gzClosedLoopCfg.microWinEnabled = c.microWinEnabled !== false;
-        });
-
         function gzIsPlayingWithBonus() {
             return gzUserBonusState.hasPendingBonusTurnover === true;
         }
 
-        function gzGetRoundWinCap(betAmount) {
-            const avail = Math.max(0, Number(gzSharedPool.availableBalance || 0));
-            if (avail <= 0) return 0;
-            const pctCap = avail * (gzClosedLoopCfg.maxWinPoolPercent / 100);
-            const bet = Math.max(0, Number(betAmount || 0));
-            const multCap = bet > 0 ? bet * gzClosedLoopCfg.maxWinMultiplier : pctCap;
-            // Allow micro-wins even when 20% of a tiny pool would be smaller than 0.5x bet
-            const baseCap = Math.min(pctCap, multCap);
-            return Number(Math.min(avail, Math.max(baseCap, Math.min(avail, bet * 1.2))).toFixed(2));
+        // Phase 1 check: user still above their 80% deposit equilibrium target
+        function gzIsInPhase1Calibration() {
+            return gzUserPoolTarget > 0 && currentBalance > gzUserPoolTarget;
         }
 
-        // Closed-Loop Loss Recovery: losing bets refill availableBalance up to poolCap (never inflating beyond 80% deposit cap)
+        // Refill Shared Prize Pool on bets ONLY up to poolCap (80% of approved deposits), never inflating above cap
         function gzPoolAddBet(betAmount) {
             const bet = Number(betAmount || 0);
-            if (!(bet > 0) || !gzClosedLoopCfg.lossRecoveryEnabled) return;
+            if (!(bet > 0)) return;
             db.ref('gamePool').transaction(pool => {
                 if (!pool) return pool;
                 const cap = Math.max(0, Number(pool.poolCap != null ? pool.poolCap : 0));
@@ -2050,7 +2029,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             }).catch(() => {});
         }
 
-        function gzPoolClaimWin(requestedWin, onResult, betAmount) {
+        function gzPoolClaimWin(requestedWin, onResult) {
             const want = Number(requestedWin || 0);
             if (!(want > 0)) { onResult(0); return; }
             let actualWin = 0;
@@ -2060,11 +2039,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     actualWin = 0;
                     return 0;
                 }
-                const pctCap = avail * (gzClosedLoopCfg.maxWinPoolPercent / 100);
-                const bet = Math.max(0, Number(betAmount || 0));
-                const multCap = bet > 0 ? bet * gzClosedLoopCfg.maxWinMultiplier : pctCap;
-                const safeCap = Math.min(avail, Math.max(Math.min(pctCap, multCap), Math.min(avail, bet * 1.2)));
-                actualWin = Number(Math.min(want, safeCap, avail).toFixed(2));
+                actualWin = Number(Math.min(want, avail).toFixed(2));
                 return Number(Math.max(0, avail - actualWin).toFixed(2));
             }, (err, committed) => {
                 if (!committed || err) { onResult(0); return; }
@@ -2101,23 +2076,19 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             }
         }
 
-        // Closed-loop per-round win cap (pool % + max multiplier + micro-win allowance)
-
-        function gzMaybeGrantMicroWin(bet, currentWin, isSandbox) {
-            if (isSandbox || currentWin > 0 || !gzClosedLoopCfg.microWinEnabled) return 0;
-            const avail = Math.max(0, Number(gzSharedPool.availableBalance || 0));
-            if (avail < Math.max(0.5, bet * 0.5)) return 0;
-            // ~22% chance for a small 0.5x-1.2x micro-win when a normal spin misses and pool has room
-            if (gzSecureRandom() >= 0.22) return 0;
-            const mult = 0.5 + gzSecureRandom() * 0.7; // 0.5x to 1.2x
-            return Number(Math.min(avail, bet * mult).toFixed(2));
-        }
-
+        // Two-Phase payout: Phase 1 lowers RTP until user reaches 80% target; Phase 2 allows full random wins from Shared Prize Pool
         function gzApplyHighVolatility(rawWin, bet) {
             const w = Number(rawWin || 0);
             if (!(w > 0)) return 0;
-            const cap = gzGetRoundWinCap(bet);
-            return Number(Math.min(w, cap).toFixed(2));
+            const poolAvail = Math.max(0, Number(gzSharedPool.availableBalance || 0));
+            if (poolAvail <= 0) return 0;
+            if (gzIsInPhase1Calibration()) {
+                const excess = Math.max(0, currentBalance - gzUserPoolTarget);
+                const scaled = Number((w * 0.35).toFixed(2));
+                const cappedPhase1 = Math.min(scaled, Math.max(0.5, excess));
+                return Number(Math.min(cappedPhase1, poolAvail).toFixed(2));
+            }
+            return Number(Math.min(w, poolAvail).toFixed(2));
         }
 
         auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(err => console.log(err));
@@ -3232,6 +3203,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     const data = snapshot.val();
                     if (data) {
                         currentBalance = data.balance || 0;
+                        gzUserPoolTarget = Math.max(0, Number(data.poolEquilibriumTarget || 0));
                         const bt = data.bonusTurnover || {};
                         const req = Math.max(0, Number(bt.required || 0));
                         const comp = Math.min(req, Math.max(0, Number(bt.completed || 0)));
@@ -3309,14 +3281,15 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 });
             }
             const availPool = Math.max(0, Number(gzSharedPool.availableBalance || 0));
-            const maxProfitShare = availPool * (gzClosedLoopCfg.maxWinPoolPercent / 100);
-            max = Math.min(max, gzClosedLoopCfg.maxWinMultiplier);
 
             if (availPool <= 0) {
                 max = 1.01;
             } else if (totalRoundBet > 0) {
-                const poolSafeCap = Math.max(1.01, Number((1 + (maxProfitShare / totalRoundBet)).toFixed(2)));
+                const poolSafeCap = Math.max(1.01, Number((1 + (availPool / totalRoundBet)).toFixed(2)));
                 max = Math.min(max, poolSafeCap);
+            }
+            if (gzIsInPhase1Calibration()) {
+                max = Math.min(max, 1.45);
             }
 
             // Pure heavy-tailed random curve: any multiplier from 1.00x up to 1000.00x (500x, 1000x possible when pool allows)
@@ -3759,10 +3732,9 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     liveTotalBet = Math.max(liveTotalBet, Number(activeBet));
                 }
                 const availNow = Math.max(0, Number(gzSharedPool.availableBalance || 0));
-                const liveProfitCap = availNow * (gzClosedLoopCfg.maxWinPoolPercent / 100);
-                let poolCrashMult = Math.min(targetCrashPoint, gzClosedLoopCfg.maxWinMultiplier);
+                let poolCrashMult = targetCrashPoint;
                 if (liveTotalBet > 0) {
-                    const maxMultFromPool = Math.max(1.00, Number((1 + (liveProfitCap / liveTotalBet)).toFixed(2)));
+                    const maxMultFromPool = Math.max(1.00, Number((availNow / liveTotalBet).toFixed(2)));
                     poolCrashMult = Math.min(poolCrashMult, maxMultFromPool);
                 } else if (availNow <= 0) {
                     poolCrashMult = Math.min(poolCrashMult, 1.00);
@@ -3919,13 +3891,11 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                         const betStake = Number(bet.amount || 0);
                         const profitPart = Math.max(0, rawPayout - betStake);
                         if (profitPart > 0) {
-                            // Deduct profit strictly from shared prize pool within per-round cap
+                            // Deduct profit strictly from shared prize pool; if pool has less, adjust user balance difference
                             let approvedProfit = 0;
                             db.ref('gamePool/availableBalance').transaction(cur => {
                                 const avail = Math.max(0, Number(cur || 0));
-                                const pctCap = avail * (gzClosedLoopCfg.maxWinPoolPercent / 100);
-                                const safeProfitCap = Math.min(avail, Math.max(pctCap, Math.min(avail, betStake * 0.2)));
-                                approvedProfit = Number(Math.min(profitPart, safeProfitCap).toFixed(2));
+                                approvedProfit = Number(Math.min(profitPart, avail).toFixed(2));
                                 return Number(Math.max(0, avail - approvedProfit).toFixed(2));
                             }, (poolErr, poolOk) => {
                                 const finalApprovedProfit = (poolOk && !poolErr) ? approvedProfit : 0;
@@ -4340,10 +4310,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
                 if (currentUser && !isBkSandboxTestUser()) {
                     const uidRef = 'users/' + currentUser.uid;
-                    if (bkCurrentSpinTotalWin === 0) {
-                        const mw = gzMaybeGrantMicroWin(activeBet, 0, false);
-                        if (mw > 0) bkCurrentSpinTotalWin = mw;
-                    }
                     const volatileWin = gzApplyHighVolatility(bkCurrentSpinTotalWin, activeBet);
                     if (volatileWin > 0) {
                         gzPoolClaimWin(volatileWin, function(approvedWin) {
@@ -4357,7 +4323,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                                 statusEl.innerText = "আবার চেষ্টা করুন ❌";
                                 statusEl.style.color = "#ff3333";
                             }
-                        }, activeBet);
+                        });
                     } else if (bkCurrentSpinTotalWin > 0) {
                         document.getElementById("bk-win-display").innerText = "0.00";
                         statusEl.innerText = "আবার চেষ্টা করুন ❌";
@@ -4783,10 +4749,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
                 if (currentUser && !isFkSandboxTestUser()) {
                     const uidRef = 'users/' + currentUser.uid;
-                    if (fkCurrentSpinTotalWin === 0) {
-                        const mw = gzMaybeGrantMicroWin(activeBet, 0, false);
-                        if (mw > 0) fkCurrentSpinTotalWin = mw;
-                    }
                     const volatileWin = gzApplyHighVolatility(fkCurrentSpinTotalWin, activeBet);
                     if (volatileWin > 0) {
                         gzPoolClaimWin(volatileWin, function(approvedWin) {
@@ -4800,7 +4762,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                                 statusEl.innerText = "আবার চেষ্টা করুন ❌";
                                 statusEl.style.color = "#ff3333";
                             }
-                        }, activeBet);
+                        });
                     } else if (fkCurrentSpinTotalWin > 0) {
                         document.getElementById("fk-win-display").innerText = "0.00";
                         statusEl.innerText = "আবার চেষ্টা করুন ❌";
@@ -5151,10 +5113,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 const room=Math.max(0,+(cap-cgFree.sessionWin).toFixed(2));
                 if(win>room)win=room;
             }
-            if(win===0 && !cgConfig.testMode){
-                const mw=gzMaybeGrantMicroWin(activeBet, 0, false);
-                if(mw>0) win=mw;
-            }
             cgWin=win;
             if(cgWin>0){
                 const volatileCgWin = cgConfig.testMode ? cgWin : gzApplyHighVolatility(cgWin, activeBet);
@@ -5171,7 +5129,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                             } else {
                                 cgSetStatus(isFree?'Free Spin: এবার জয় নেই':'আবার চেষ্টা করুন ❌','#ff6666');
                             }
-                        }, activeBet);
+                        });
                     } else {
                         cgWin=0;
                         updateCgUI();
@@ -5396,7 +5354,7 @@ function rbLockAndSpin(){
                             document.getElementById('rb-status').innerText='❌ ফলাফল: '+rbColorLabel(shared.result);
                             rbBeep(220,.22);
                         }
-                    }, amount);
+                    });
                 } else {
                     document.getElementById('rb-status').innerText=
                         shared.result==='black'?'⚫ BLACK — কোনো payout নেই':
