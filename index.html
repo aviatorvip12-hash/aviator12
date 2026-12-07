@@ -2008,13 +2008,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         }
 
         function gzPoolAddBet(betAmount) {
-            const amt = Number(betAmount || 0);
-            if (!(amt > 0)) return;
-            // Free bonus bets must NOT inflate the real Shared Prize Pool
-            if (gzIsPlayingWithBonus()) return;
-            db.ref('gamePool/availableBalance').transaction(cur => {
-                return Number((Math.max(0, Number(cur || 0)) + amt).toFixed(2));
-            }).catch(() => {});
+            // Bets do NOT inflate the Shared Prize Pool; 80% of deposits fund the pool and wins deduct from it.
+            return;
         }
 
         function gzPoolClaimWin(requestedWin, onResult) {
@@ -4988,7 +4983,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                Scatters never form winning lines. */
             cgScatterHit=false;
             const cgAvailPool = Math.max(0, Number(gzSharedPool.availableBalance || 0));
-            const cgCanPay = cgConfig.testMode || cgAvailPool >= 1;
+            const cgFreeNeed = cgFree.active ? Math.max(1, Number((cgFree.bet * (cgScatterCfg.winMult || 1) * 0.5).toFixed(2))) : 1;
+            const cgCanPay = cgConfig.testMode || cgAvailPool >= cgFreeNeed;
             if(cgCanPay && cgScatterCfg.enabled && cgScatterCfg.chancePct>0){
                 const cellP=cgSolveCellP(cgScatterCfg.chancePct);
                 let count=0;
@@ -4996,6 +4992,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 cgScatterHit=count>=3;
             }
             if(!cgCanPay){
+                cgScatterHit=false;
                 gzBreakLeftToRightMatches(cgBoardState, CG_ITEMS);
             }
             cgRenderBoard();
@@ -5017,7 +5014,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const freeScale=cgFree.active?cgScatterCfg.winMult:1;
             let stepWin=+(activeBet*mult*Math.max(1,result.indices.length/3)*factor*0.5*freeScale*CG_SYMBOL_PAYOUT_SCALE).toFixed(2);
             if(!cgConfig.testMode){
-                const poolRoom=Math.max(0,+(Number(gzSharedPool.availableBalance||0)-totalWin).toFixed(2));
+                const alreadyInSession = cgFree.active ? Number(cgFree.sessionWin || 0) : 0;
+                const poolRoom=Math.max(0,+(Number(gzSharedPool.availableBalance||0)-alreadyInSession-totalWin).toFixed(2));
                 if(poolRoom<=0.01){done(totalWin);return;}
                 stepWin=Math.min(stepWin,poolRoom);
             }
@@ -5120,6 +5118,9 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             if(!isFree&&!cgConfig.testMode)db.ref('users/'+currentUser.uid+'/colorGemsGames').transaction(v=>(v||0)+1);
             updateCgUI();
 
+            if(cgScatterHit && !cgConfig.testMode && Number(gzSharedPool.availableBalance||0) < Math.max(1, activeBet * 0.5)){
+                cgScatterHit=false;
+            }
             if(cgScatterHit){
                 cgScatterHit=false;
                 let pop=null;
