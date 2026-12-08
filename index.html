@@ -1642,17 +1642,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         </section>
 
         <main class="lobby-container">
-            <div id="gz-fund-summary-bar" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px;">
-  <div style="background:rgba(0,45,56,.9);border:1px solid rgba(53,239,193,.28);border-radius:12px;padding:8px 10px;">
-    <div style="font-size:10px;color:#b3e7dd;font-weight:700;">🏆 Shared Prize Pool</div>
-    <div id="gz-prize-pool-total" style="font-size:15px;font-weight:900;color:#45f5c0;margin-top:2px;">৳0.00</div>
-  </div>
-  <div style="background:rgba(0,45,56,.9);border:1px solid rgba(255,210,63,.35);border-radius:12px;padding:8px 10px;">
-    <div style="font-size:10px;color:#ffe28b;font-weight:700;">💼 কমিশন জমা (1% Loss)</div>
-    <div id="gz-commission-total" style="font-size:15px;font-weight:900;color:#ffd23f;margin-top:2px;">৳0.00</div>
-  </div>
-</div>
-<div class="gz-actions" id="gz-actions"></div>
+            <div class="gz-actions" id="gz-actions"></div>
             <div class="gz-tabs">
               <button type="button" class="gz-tab active" data-gz-tab="hot">🔥 HOT GAMES</button>
               <button type="button" class="gz-tab" data-gz-tab="fav">💚 FAVORITES</button>
@@ -2006,10 +1996,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         let gzUserBonusState = { hasPendingBonusTurnover: false };
 
         function gzRenderPoolCommissionUI() {
-            const commEl = document.getElementById('gz-commission-total');
-            if (commEl) commEl.textContent = '৳' + Number(gzSharedPool.companyProfit || 0).toFixed(2);
-            const poolEl = document.getElementById('gz-prize-pool-total');
-            if (poolEl) poolEl.textContent = '৳' + Number(gzSharedPool.availableBalance || 0).toFixed(2);
+            // Hidden from User UI so players cannot see pool or commission balances
         }
 
         db.ref('gamePool').on('value', function(snap) {
