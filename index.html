@@ -1991,15 +1991,17 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         const auth = firebase.auth();
         const db = firebase.database();
 
-        // ===== CLOSED-LOOP 80/20 SHARED PRIZE POOL ENGINE (NO FAKE WIN REVERSAL + CAP-BOUNDED RECOVERY) =====
+        // ===== SHARED PRIZE FUND & ESCROW ACCOUNTING ENGINE (FREE-TIER IDEMPOTENT) =====
         let gzSharedPool = { availableBalance: 0, poolCap: 0, companyProfit: 0 };
         let gzUserBonusState = { hasPendingBonusTurnover: false };
+        const gzProcessedBetTxIds = new Set();
+        const gzProcessedWinTxIds = new Set();
 
         db.ref('gamePool').on('value', function(snap) {
             const val = snap.val();
             if (val) {
                 gzSharedPool.availableBalance = Math.max(0, Number(val.availableBalance || 0));
-                gzSharedPool.poolCap = Math.max(0, Number(val.poolCap != null ? val.poolCap : (val.availableBalance || 0)));
+                gzSharedPool.poolCap = Math.max(0, Number(val.poolCap != null ? val.poolCap : 0));
                 gzSharedPool.companyProfit = Math.max(0, Number(val.companyProfit || 0));
             }
         });
@@ -2008,75 +2010,86 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             return gzUserBonusState.hasPendingBonusTurnover === true;
         }
 
-        function gzPoolAddBet(betAmount) {
-            // Closed-Loop Pool Recovery: return lost/spent bet to Shared Prize Pool up to poolCap
-            const bet = Number(betAmount || 0);
-            if (!(bet > 0)) return;
-            db.ref('gamePool').transaction(pool => {
-                const p = Object.assign({ availableBalance: 0, poolCap: 0, companyProfit: 0, totalDeposited: 0 }, pool || {});
-                const cur = Math.max(0, Number(p.availableBalance || 0));
-                const cap = Math.max(cur, Number(p.poolCap != null ? p.poolCap : cur));
-                p.poolCap = cap;
-                if (cap <= 0 || cur >= cap) return p;
-                p.availableBalance = Number(Math.min(cap, cur + bet).toFixed(2));
-                p.updatedAt = Date.now();
-                return p;
+        function gzMakeTxId(gameTag, roundOrSpinId) {
+            return String(gameTag || 'game') + '_' + String(roundOrSpinId != null ? roundOrSpinId : Date.now());
+        }
+
+        function gzWriteLedgerEntry(txId, payload) {
+            if (!currentUser || !txId) return Promise.resolve();
+            const safeKey = String(txId).replace(/[.#$/\[\]]/g, '_');
+            const ref = db.ref('users/' + currentUser.uid + '/ledger/' + safeKey);
+            return ref.transaction(cur => {
+                if (cur && cur.status === 'settled') return cur;
+                return Object.assign({}, cur || {}, payload, {
+                    txId: safeKey,
+                    updatedAt: Date.now()
+                });
             }).catch(() => {});
         }
 
-        function gzPoolClaimWin(requestedWin, onResult) {
-            const want = Number(requestedWin || 0);
-            if (!(want > 0)) { onResult(0); return; }
-            let actualWin = 0;
+        // Places bet amount into Shared Prize Fund once per txId (escrow/bet flow), respecting poolCap if set.
+        function gzPoolAddBet(betAmount, txId, onDone) {
+            const bet = Number(Number(betAmount || 0).toFixed(2));
+            if (!(bet > 0)) { if (onDone) onDone(false); return; }
+            const key = String(txId || ('bet_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7))).replace(/[.#$/\[\]]/g, '_');
+            if (gzProcessedBetTxIds.has(key)) {
+                if (onDone) onDone(true);
+                return;
+            }
+            gzProcessedBetTxIds.add(key);
+            gzWriteLedgerEntry(key, { type: 'bet', amount: bet, status: 'processing', createdAt: Date.now() });
             db.ref('gamePool/availableBalance').transaction(cur => {
                 const avail = Math.max(0, Number(cur || 0));
-                if (avail <= 0) {
-                    actualWin = 0;
-                    return 0;
-                }
-                actualWin = Number(Math.min(want, avail).toFixed(2));
-                return Number(Math.max(0, avail - actualWin).toFixed(2));
+                const cap = Math.max(0, Number(gzSharedPool.poolCap || 0));
+                if (cap > 0 && avail >= cap) return avail;
+                const target = avail + bet;
+                return Number((cap > 0 ? Math.min(cap, target) : target).toFixed(2));
             }, (err, committed) => {
-                if (!committed || err) { onResult(0); return; }
-                onResult(actualWin);
+                if (err || !committed) {
+                    gzProcessedBetTxIds.delete(key);
+                    gzWriteLedgerEntry(key, { type: 'bet', amount: bet, status: 'failed' });
+                    if (onDone) onDone(false);
+                    return;
+                }
+                gzWriteLedgerEntry(key, { type: 'bet', amount: bet, status: 'settled' });
+                if (onDone) onDone(true);
             });
         }
 
-        // Pool-First Display Guard: if Shared Prize Pool cannot pay, ensure board lands in a genuine non-winning state
-        // so the user NEVER sees a fake/temporary win that later disappears!
-        function gzBreakLeftToRightMatches(boardArr, itemsArr) {
-            if (!Array.isArray(boardArr) || boardArr.length !== 25 || !Array.isArray(itemsArr) || itemsArr.length < 3) return;
-            const col0Syms = new Set();
-            for (let r = 0; r < 5; r++) col0Syms.add(boardArr[r * 5 + 0]);
-            for (let r = 0; r < 5; r++) {
-                const idx1 = r * 5 + 1;
-                if (col0Syms.has(boardArr[idx1])) {
-                    const alt = itemsArr.find(s => !col0Syms.has(s));
-                    if (alt) {
-                        boardArr[idx1] = alt;
-                    } else {
-                        // Fallback: ensure column 2 has no symbols from column 1
-                        const col1Syms = new Set();
-                        for (let r1 = 0; r1 < 5; r1++) col1Syms.add(boardArr[r1 * 5 + 1]);
-                        for (let r2 = 0; r2 < 5; r2++) {
-                            const idx2 = r2 * 5 + 2;
-                            if (col1Syms.has(boardArr[idx2])) {
-                                const alt2 = itemsArr.find(s => !col1Syms.has(s)) || itemsArr[(r2 + 2) % itemsArr.length];
-                                boardArr[idx2] = alt2;
-                            }
-                        }
-                        break;
-                    }
+        // All-or-nothing Shared Prize Fund claim: never reduce a calculated win.
+        // If the complete amount is unavailable, no pool debit is made.
+        function gzPoolClaimWin(requestedWin, onResult, txId) {
+            const want = Number(Number(requestedWin || 0).toFixed(2));
+            if (!(want > 0)) { onResult(0); return; }
+            const key = String(txId || ('win_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7))).replace(/[.#$/\[\]]/g, '_');
+            if (gzProcessedWinTxIds.has(key)) { onResult(0); return; }
+            gzProcessedWinTxIds.add(key);
+            gzWriteLedgerEntry(key, { type: 'win', requestedPayout: want, status: 'processing', createdAt: Date.now() });
+            db.ref('gamePool/availableBalance').transaction(cur => {
+                const avail = Math.max(0, Number(cur || 0));
+                if (avail + 0.000001 < want) return; // abort: full payout is not available
+                return Number((avail - want).toFixed(2));
+            }, (err, committed) => {
+                if (err || !committed) {
+                    gzProcessedWinTxIds.delete(key);
+                    gzWriteLedgerEntry(key, { type: 'win', requestedPayout: want, approvedPayout: 0, status: 'insufficient_funds' });
+                    onResult(0);
+                    return;
                 }
-            }
+                gzWriteLedgerEntry(key, { type: 'win', requestedPayout: want, approvedPayout: want, status: 'settled' });
+                onResult(want);
+            });
         }
 
-        // Direct pool-bounded payout without shrinking calculated spin wins
+        // Kept as a compatibility no-op. Game outcomes must never be rewritten
+        // because the Shared Prize Fund is low.
+        function gzBreakLeftToRightMatches(boardArr, itemsArr) { return; }
+
+        // Return the full calculated win. The atomic pool claim either pays it
+        // in full or aborts without changing the pool.
         function gzApplyHighVolatility(rawWin, bet) {
             const w = Number(rawWin || 0);
-            if (!(w > 0)) return 0;
-            const poolCap = Math.max(0, Number(gzSharedPool.availableBalance || 0));
-            return Number(Math.min(w, poolCap).toFixed(2));
+            return w > 0 ? Number(w.toFixed(2)) : 0;
         }
 
         auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(err => console.log(err));
@@ -3810,7 +3823,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 }).then(function(result) {
                     isProcessingBet = false;
                     if (result.committed) {
-                        gzPoolAddBet(betAmt);
+                        const avTxId = gzMakeTxId('av_' + (currentUser ? currentUser.uid : 'u'), currentRoundIndex);
+                        gzPoolAddBet(betAmt, avTxId);
                         if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betAmt, 'Aviator');
                         syncLocalAviatorBet(currentRoundIndex, (result.snapshot.val().aviatorBets || {})[roundKey]);
                         publishLiveBet(currentRoundIndex, {amount: Number(betAmt.toFixed(2)), status: 'active'});
@@ -3836,6 +3850,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 betBtn.disabled = true;
                 const uid = currentUser.uid;
                 const userRef = db.ref('users/' + uid);
+                let computedCashout = null;
                 userRef.transaction(function(data) {
                     if (!data) return;
                     const bets = data.aviatorBets || {};
@@ -3856,49 +3871,46 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     const targetCrashPoint = Number(bet.crashPoint || state.crashPoint);
                     const liveMultiplier = Math.min(calculateMultiplierFromTime(elapsedSec), targetCrashPoint);
                     const payout = Number(((Number(bet.amount) || 0) * liveMultiplier).toFixed(2));
-                    bet.status = 'cashed';
-                    bet.multiplier = Number(liveMultiplier.toFixed(2));
+                    computedCashout = { multiplier: Number(liveMultiplier.toFixed(2)), payout: payout, amount: Number(bet.amount || 0) };
+                    bet.status = 'cashed_pending_pool';
+                    bet.multiplier = computedCashout.multiplier;
                     bet.payout = payout;
-                    bet.cashedAt = firebase.database.ServerValue.TIMESTAMP;
                     bets[roundKey] = bet;
-                    data.balance = (Number(data.balance) || 0) + payout;
-                    data.wins = (Number(data.wins) || 0) + 1;
-                    data.games = (Number(data.games) || 0) + 1;
                     data.aviatorBets = bets;
                     return data;
                 }).then(function(result) {
                     isProcessingBet = false;
                     const data = result.snapshot.val() || {};
                     const bet = (data.aviatorBets || {})[roundKey];
-                    if (result.committed && bet && bet.status === 'cashed') {
-                        const rawPayout = Number(bet.payout || 0);
+                    if (result.committed && bet && bet.status === 'cashed_pending_pool') {
+                        const requestedPayout = Number(bet.payout || 0);
                         const betStake = Number(bet.amount || 0);
-                        const profitPart = Math.max(0, rawPayout - betStake);
-                        if (profitPart > 0) {
-                            // Deduct profit strictly from shared prize pool; if pool has less, adjust user balance difference
-                            let approvedProfit = 0;
-                            db.ref('gamePool/availableBalance').transaction(cur => {
-                                const avail = Math.max(0, Number(cur || 0));
-                                approvedProfit = Number(Math.min(profitPart, avail).toFixed(2));
-                                return Number(Math.max(0, avail - approvedProfit).toFixed(2));
-                            }, (poolErr, poolOk) => {
-                                const finalApprovedProfit = (poolOk && !poolErr) ? approvedProfit : 0;
-                                const overCredited = Number(Math.max(0, profitPart - finalApprovedProfit).toFixed(2));
-                                const finalPayout = Number((betStake + finalApprovedProfit).toFixed(2));
-                                if (overCredited > 0) {
-                                    db.ref('users/' + uid + '/balance').transaction(b => Number(Math.max(0, Number(b || 0) - overCredited).toFixed(2))).catch(() => {});
-                                    db.ref('users/' + uid + '/aviatorBets/' + roundKey + '/payout').set(finalPayout).catch(() => {});
-                                }
-                                bet.payout = finalPayout;
-                                syncLocalAviatorBet(currentRoundIndex, bet);
-                                publishLiveBet(currentRoundIndex, {amount: betStake, status: 'cashed', multiplier: Number(bet.multiplier) || 0, payout: finalPayout});
-                                cashoutBannerContainer.innerHTML = '<div class="av-cashout-banner">CASHED OUT ' + finalPayout.toFixed(2) + ' কয়েন (' + Number(bet.multiplier).toFixed(2) + 'x)</div>';
+                        const winTxId = gzMakeTxId('av_win_' + uid, currentRoundIndex);
+                        gzPoolClaimWin(requestedPayout, function(approvedPayout) {
+                            const finalPayout = Number(approvedPayout || 0);
+                            userRef.transaction(function(uData) {
+                                if (!uData) return;
+                                const uBets = uData.aviatorBets || {};
+                                const uBet = uBets[roundKey];
+                                if (!uBet || uBet.status !== 'cashed_pending_pool') return;
+                                uBet.status = 'cashed';
+                                uBet.payout = finalPayout;
+                                uBet.cashedAt = firebase.database.ServerValue.TIMESTAMP;
+                                uBets[roundKey] = uBet;
+                                uData.balance = Number((Number(uData.balance || 0) + finalPayout).toFixed(2));
+                                uData.wins = (Number(uData.wins) || 0) + 1;
+                                uData.games = (Number(uData.games) || 0) + 1;
+                                uData.aviatorBets = uBets;
+                                return uData;
+                            }).then(function(finalRes) {
+                                const settledBet = ((finalRes.snapshot.val() || {}).aviatorBets || {})[roundKey] || Object.assign({}, bet, { status: 'cashed', payout: finalPayout });
+                                syncLocalAviatorBet(currentRoundIndex, settledBet);
+                                publishLiveBet(currentRoundIndex, {amount: betStake, status: 'cashed', multiplier: Number(settledBet.multiplier) || 0, payout: finalPayout});
+                                cashoutBannerContainer.innerHTML = '<div class="av-cashout-banner">CASHED OUT ' + finalPayout.toFixed(2) + ' কয়েন (' + Number(settledBet.multiplier || 1).toFixed(2) + 'x)</div>';
+                            }).catch(function(err) {
+                                console.error('Aviator final balance credit failed:', err);
                             });
-                        } else {
-                            syncLocalAviatorBet(currentRoundIndex, bet);
-                            publishLiveBet(currentRoundIndex, {amount: betStake, status: 'cashed', multiplier: Number(bet.multiplier) || 0, payout: rawPayout});
-                            cashoutBannerContainer.innerHTML = '<div class="av-cashout-banner">CASHED OUT ' + rawPayout.toFixed(2) + ' কয়েন (' + Number(bet.multiplier).toFixed(2) + 'x)</div>';
-                        }
+                        }, winTxId);
                     } else if (bet && bet.status === 'lost') {
                         syncLocalAviatorBet(currentRoundIndex, bet);
                         alert('CASH OUT নেওয়ার আগেই রাউন্ড শেষ হয়েছে।');
@@ -4088,7 +4100,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     statusEl.style.color = "#ff3333";
                     return;
                 }
-                gzPoolAddBet(activeBet);
+                const bkSpinId = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                gzPoolAddBet(activeBet, gzMakeTxId('bk_' + currentUser.uid, bkSpinId));
                 if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(activeBet, 'Boxing King');
                 startBkSpinSequence(activeBet);
             });
@@ -4122,10 +4135,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
                 if (spinCounter >= 10) {
                     clearInterval(spinInterval);
-                    if (!isBkSandboxTestUser() && Number(gzSharedPool.availableBalance || 0) < Math.max(1, activeBet * 0.5)) {
-                        gzBreakLeftToRightMatches(bkBoardState, BK_ITEMS);
-                        for (let i = 0; i < 25; i++) document.getElementById(`bk-cell-${i}`).innerText = bkBoardState[i];
-                    }
                     allCells.forEach(cell => cell.classList.remove('bk-spinning'));
                     setTimeout(() => {
                         evaluateBkCascade(activeBet);
@@ -4202,10 +4211,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 const configuredRtp = isBkSandboxTestUser() ? Number(bkConfig.testRtpFactor) : Number(bkConfig.rtpFactor);
                 const rtpFactor = Number.isFinite(configuredRtp) && configuredRtp > 0 ? configuredRtp : 1.0;
                 let stepWin = evalResult.matchUnits * (activeBet * 0.4) * currentMultiplier * rtpFactor;
-                if (!isBkSandboxTestUser()) {
-                    const poolRoom = Math.max(0, Number(gzSharedPool.availableBalance || 0) - bkCurrentSpinTotalWin);
-                    stepWin = Number(Math.min(stepWin, poolRoom).toFixed(2));
-                }
 
                 bkCurrentSpinTotalWin += stepWin;
 
@@ -4291,15 +4296,21 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     const volatileWin = gzApplyHighVolatility(bkCurrentSpinTotalWin, activeBet);
                     if (volatileWin > 0) {
                         gzPoolClaimWin(volatileWin, function(approvedWin) {
-                            const finalWin = Number(approvedWin || 0);
-                            if (finalWin > 0) {
-                                document.getElementById("bk-win-display").innerText = bkFormatDecimal(finalWin);
-                                statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${bkFormatDecimal(finalWin)} কয়েন`;
-                                statusEl.style.color = "#ffcc00";
-                                db.ref(uidRef + '/balance').transaction(cur => Number((Number(cur || 0) + finalWin).toFixed(2)));
+                            if (approvedWin > 0) {
+                                document.getElementById("bk-win-display").innerText = bkFormatDecimal(approvedWin);
+                                statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${bkFormatDecimal(approvedWin)} কয়েন`;
+                                db.ref(uidRef + '/balance').transaction(cur => Number((Number(cur || 0) + Number(approvedWin || 0)).toFixed(2)));
                                 db.ref(uidRef + '/boxingKingWins').transaction(w => (w || 0) + 1);
+                            } else {
+                                document.getElementById("bk-win-display").innerText = "0.00";
+                                statusEl.innerText = "আবার চেষ্টা করুন ❌";
+                                statusEl.style.color = "#ff3333";
                             }
                         });
+                    } else if (bkCurrentSpinTotalWin > 0) {
+                        document.getElementById("bk-win-display").innerText = "0.00";
+                        statusEl.innerText = "আবার চেষ্টা করুন ❌";
+                        statusEl.style.color = "#ff3333";
                     }
                     db.ref(uidRef + '/boxingKingGames').transaction(g => (g || 0) + 1);
                 }
@@ -4515,7 +4526,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     statusEl.style.color = "#ff3333";
                     return;
                 }
-                gzPoolAddBet(activeBet);
+                const fkSpinId = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                gzPoolAddBet(activeBet, gzMakeTxId('fk_' + currentUser.uid, fkSpinId));
                 if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(activeBet, 'Flag King');
                 startFkSpinSequence(activeBet);
             });
@@ -4549,10 +4561,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
                 if (spinCounter >= 10) {
                     clearInterval(spinInterval);
-                    if (!isFkSandboxTestUser() && Number(gzSharedPool.availableBalance || 0) < Math.max(1, activeBet * 0.5)) {
-                        gzBreakLeftToRightMatches(fkBoardState, FK_ITEMS);
-                        for (let i = 0; i < 25; i++) document.getElementById(`fk-cell-${i}`).innerText = fkBoardState[i];
-                    }
                     allCells.forEach(cell => cell.classList.remove('fk-spinning'));
                     setTimeout(() => {
                         evaluateFkCascade(activeBet);
@@ -4629,10 +4637,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 const configuredRtp = isFkSandboxTestUser() ? Number(fkRtpConfig.testRtpFactor) : Number(fkRtpConfig.rtpFactor);
                 const rtpFactor = Number.isFinite(configuredRtp) && configuredRtp > 0 ? configuredRtp : 1.0;
                 let stepWin = evalResult.matchUnits * (activeBet * 0.4) * currentMultiplier * rtpFactor;
-                if (!isFkSandboxTestUser()) {
-                    const poolRoom = Math.max(0, Number(gzSharedPool.availableBalance || 0) - fkCurrentSpinTotalWin);
-                    stepWin = Number(Math.min(stepWin, poolRoom).toFixed(2));
-                }
 
                 fkCurrentSpinTotalWin += stepWin;
 
@@ -4718,15 +4722,21 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     const volatileWin = gzApplyHighVolatility(fkCurrentSpinTotalWin, activeBet);
                     if (volatileWin > 0) {
                         gzPoolClaimWin(volatileWin, function(approvedWin) {
-                            const finalWin = Number(approvedWin || 0);
-                            if (finalWin > 0) {
-                                document.getElementById("fk-win-display").innerText = fkFormatDecimal(finalWin);
-                                statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${fkFormatDecimal(finalWin)} কয়েন`;
-                                statusEl.style.color = "#ffcc00";
-                                db.ref(uidRef + '/balance').transaction(cur => Number((Number(cur || 0) + finalWin).toFixed(2)));
+                            if (approvedWin > 0) {
+                                document.getElementById("fk-win-display").innerText = fkFormatDecimal(approvedWin);
+                                statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${fkFormatDecimal(approvedWin)} কয়েন`;
+                                db.ref(uidRef + '/balance').transaction(cur => Number((Number(cur || 0) + Number(approvedWin || 0)).toFixed(2)));
                                 db.ref(uidRef + '/flagKingWins').transaction(w => (w || 0) + 1);
+                            } else {
+                                document.getElementById("fk-win-display").innerText = "0.00";
+                                statusEl.innerText = "আবার চেষ্টা করুন ❌";
+                                statusEl.style.color = "#ff3333";
                             }
                         });
+                    } else if (fkCurrentSpinTotalWin > 0) {
+                        document.getElementById("fk-win-display").innerText = "0.00";
+                        statusEl.innerText = "আবার চেষ্টা করুন ❌";
+                        statusEl.style.color = "#ff3333";
                     }
                     db.ref(uidRef + '/flagKingGames').transaction(g => (g || 0) + 1);
                 }
@@ -4970,18 +4980,11 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                3 or more scatters = Free Spin. 1–2 scatters can appear too, with no bonus.
                Scatters never form winning lines. */
             cgScatterHit=false;
-            const cgAvailPool = Math.max(0, Number(gzSharedPool.availableBalance || 0));
-            const cgFreeNeed = cgFree.active ? Math.max(1, Number((cgFree.bet * (cgScatterCfg.winMult || 1) * 0.5).toFixed(2))) : 1;
-            const cgCanPay = cgConfig.testMode || cgAvailPool >= cgFreeNeed;
-            if(cgCanPay && cgScatterCfg.enabled && cgScatterCfg.chancePct>0){
+            if(cgScatterCfg.enabled && cgScatterCfg.chancePct>0){
                 const cellP=cgSolveCellP(cgScatterCfg.chancePct);
                 let count=0;
                 for(let i=0;i<25;i++){if(gzSecureRandom()<cellP){cgBoardState[i]=CG_SCATTER;count++}}
                 cgScatterHit=count>=3;
-            }
-            if(!cgCanPay){
-                cgScatterHit=false;
-                gzBreakLeftToRightMatches(cgBoardState, CG_ITEMS);
             }
             cgRenderBoard();
         }
@@ -5001,11 +5004,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const factor=cgOwnRtpFactor>0?cgOwnRtpFactor:1;   // Color Gems' own factor, not Boxing King's
             const freeScale=cgFree.active?cgScatterCfg.winMult:1;
             let stepWin=+(activeBet*mult*Math.max(1,result.indices.length/3)*factor*0.5*freeScale*CG_SYMBOL_PAYOUT_SCALE).toFixed(2);
-            if(!cgConfig.testMode){
-                const alreadyInSession = cgFree.active ? Number(cgFree.sessionWin || 0) : 0;
-                const poolRoom=Math.max(0,+(Number(gzSharedPool.availableBalance||0)-alreadyInSession-totalWin).toFixed(2));
-                stepWin=+Math.min(stepWin,poolRoom).toFixed(2);
-            }
             totalWin=+(totalWin+stepWin).toFixed(2);
             cgWin=totalWin;
             updateCgUI();
@@ -5036,7 +5034,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             if(cgConfig.testMode){startCgSpinSequence(activeBet);return}
             db.ref('users/'+currentUser.uid+'/balance').transaction(cur=>{if(Number(cur||0)>=activeBet)return Number(cur||0)-activeBet},(err,ok)=>{
                 if(!ok){cgSpinning=false;setCgControls(false);cgSetStatus('পর্যাপ্ত কয়েন নেই! 😢','#ff3333');return}
-                gzPoolAddBet(activeBet);
+                const cgSpinId = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                gzPoolAddBet(activeBet, gzMakeTxId('cg_' + currentUser.uid, cgSpinId));
                 if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(activeBet, 'Color Gems');
                 startCgSpinSequence(activeBet);
             });
@@ -5297,7 +5296,7 @@ function rbLockAndSpin(){
                     return;
                 }
 
-                gzPoolAddBet(amount);
+                gzPoolAddBet(amount, gzMakeTxId('rb_' + currentUser.uid, roundIndex));
                 if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(amount, 'Red vs Blue');
                 const win=shared.result===bet.color;
                 const payout=win?amount*2:0;
