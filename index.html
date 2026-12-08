@@ -1991,9 +1991,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         const auth = firebase.auth();
         const db = firebase.database();
 
-        // ===== TWO-PHASE 80/20 SHARED PRIZE POOL (PHASE 1: 80% EQUILIBRIUM, PHASE 2: RANDOM SHARED POOL) =====
+        // ===== CLOSED-LOOP 80/20 SHARED PRIZE POOL ENGINE (STRICT SYNC) =====
         let gzSharedPool = { availableBalance: 0, poolCap: 0, companyProfit: 0 };
-        let gzUserPoolTarget = 0;
         let gzUserBonusState = { hasPendingBonusTurnover: false };
 
         db.ref('gamePool').on('value', function(snap) {
@@ -2009,19 +2008,15 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             return gzUserBonusState.hasPendingBonusTurnover === true;
         }
 
-        // Phase 1 check: user still above their 80% deposit equilibrium target
-        function gzIsInPhase1Calibration() {
-            return gzUserPoolTarget > 0 && currentBalance > gzUserPoolTarget;
-        }
-
-        // Refill Shared Prize Pool on bets ONLY up to poolCap (80% of approved deposits), never inflating above cap
         function gzPoolAddBet(betAmount) {
+            // Closed-Loop Pool Recovery: lost/spent bets return to Shared Prize Pool ONLY up to poolCap (80% of approved deposits).
             const bet = Number(betAmount || 0);
             if (!(bet > 0)) return;
             db.ref('gamePool').transaction(pool => {
                 if (!pool) return pool;
-                const cap = Math.max(0, Number(pool.poolCap != null ? pool.poolCap : 0));
                 const cur = Math.max(0, Number(pool.availableBalance || 0));
+                const cap = Math.max(0, Number(pool.poolCap != null ? pool.poolCap : cur));
+                if (pool.poolCap == null) pool.poolCap = cap;
                 if (cap <= 0 || cur >= cap) return;
                 pool.availableBalance = Number(Math.min(cap, cur + bet).toFixed(2));
                 pool.updatedAt = Date.now();
@@ -2076,19 +2071,12 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             }
         }
 
-        // Two-Phase payout: Phase 1 lowers RTP until user reaches 80% target; Phase 2 allows full random wins from Shared Prize Pool
+        // Direct pool-bounded payout without shrinking calculated spin wins
         function gzApplyHighVolatility(rawWin, bet) {
             const w = Number(rawWin || 0);
             if (!(w > 0)) return 0;
-            const poolAvail = Math.max(0, Number(gzSharedPool.availableBalance || 0));
-            if (poolAvail <= 0) return 0;
-            if (gzIsInPhase1Calibration()) {
-                const excess = Math.max(0, currentBalance - gzUserPoolTarget);
-                const scaled = Number((w * 0.35).toFixed(2));
-                const cappedPhase1 = Math.min(scaled, Math.max(0.5, excess));
-                return Number(Math.min(cappedPhase1, poolAvail).toFixed(2));
-            }
-            return Number(Math.min(w, poolAvail).toFixed(2));
+            const poolCap = Math.max(0, Number(gzSharedPool.availableBalance || 0));
+            return Number(Math.min(w, poolCap).toFixed(2));
         }
 
         auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(err => console.log(err));
@@ -3203,7 +3191,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     const data = snapshot.val();
                     if (data) {
                         currentBalance = data.balance || 0;
-                        gzUserPoolTarget = Math.max(0, Number(data.poolEquilibriumTarget || 0));
                         const bt = data.bonusTurnover || {};
                         const req = Math.max(0, Number(bt.required || 0));
                         const comp = Math.min(req, Math.max(0, Number(bt.completed || 0)));
@@ -3285,11 +3272,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             if (availPool <= 0) {
                 max = 1.01;
             } else if (totalRoundBet > 0) {
-                const poolSafeCap = Math.max(1.01, Number((1 + (availPool / totalRoundBet)).toFixed(2)));
+                const poolSafeCap = Math.max(1.01, Number((availPool / totalRoundBet).toFixed(2)));
                 max = Math.min(max, poolSafeCap);
-            }
-            if (gzIsInPhase1Calibration()) {
-                max = Math.min(max, 1.45);
             }
 
             // Pure heavy-tailed random curve: any multiplier from 1.00x up to 1000.00x (500x, 1000x possible when pool allows)
