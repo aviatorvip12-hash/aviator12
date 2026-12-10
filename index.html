@@ -2019,51 +2019,237 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         }
 
         const gzLossSessionsSubmitted = new Set();
+        const GZ_POOL_QUEUE_STORAGE_KEY = 'gz_pending_pool_allocations_v1';
+        let gzPoolFlushInProgress = false;
+
+        function gzSanitizeKey(rawKey) {
+            return String(rawKey || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+        }
+
+        function gzReadLocalPoolQueue() {
+            try {
+                const raw = localStorage.getItem(GZ_POOL_QUEUE_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function gzWriteLocalPoolQueue(queueObj) {
+            try {
+                localStorage.setItem(GZ_POOL_QUEUE_STORAGE_KEY, JSON.stringify(queueObj || {}));
+            } catch (e) {}
+        }
+
+        function gzEnqueuePoolAllocation(sessionKey, uid, loss, commissionShare, prizePoolShare) {
+            const safeKey = gzSanitizeKey(sessionKey);
+            if (!safeKey || !uid) return;
+            const q = gzReadLocalPoolQueue();
+            if (!q[safeKey]) {
+                q[safeKey] = {
+                    sessionKey: safeKey,
+                    uid: String(uid),
+                    loss: Number(loss.toFixed(2)),
+                    commissionShare: Number(commissionShare.toFixed(2)),
+                    prizePoolShare: Number(prizePoolShare.toFixed(2)),
+                    commissionDone: false,
+                    prizeDone: false,
+                    createdAt: Date.now()
+                };
+                gzWriteLocalPoolQueue(q);
+            }
+        }
+
+        function gzRemoveFromPoolQueue(safeKey) {
+            if (!safeKey) return;
+            const q = gzReadLocalPoolQueue();
+            if (q[safeKey]) {
+                delete q[safeKey];
+                gzWriteLocalPoolQueue(q);
+            }
+        }
+
+        async function gzProcessSinglePoolEntry(entry) {
+            if (!entry || !auth.currentUser) return false;
+            const safeKey = gzSanitizeKey(entry.sessionKey);
+            if (!safeKey) return false;
+            const uid = auth.currentUser.uid;
+            const receiptRef = db.ref('users/' + uid + '/poolReceipts/' + safeKey);
+
+            // Step 1: Verify from Firebase receipt whether this exact session was already processed
+            let receipt = null;
+            try {
+                const snap = await receiptRef.once('value');
+                receipt = snap.val();
+            } catch (e) {
+                // If receipt read fails due to temporary network drop, abort safely without adding anything
+                return false;
+            }
+
+            if (receipt && receipt.commissionDone === true && receipt.prizeDone === true) {
+                gzRemoveFromPoolQueue(safeKey);
+                return true;
+            }
+
+            const commissionShare = Number(Number(entry.commissionShare || 0).toFixed(2));
+            const prizePoolShare = Number(Number(entry.prizePoolShare || 0).toFixed(2));
+            let commissionDone = !!(receipt && receipt.commissionDone === true) || commissionShare <= 0;
+            let prizeDone = !!(receipt && receipt.prizeDone === true) || prizePoolShare <= 0;
+
+            // Step 2: Claim and apply Commission share once (only if not yet done)
+            if (!commissionDone) {
+                const claimComm = await receiptRef.transaction(cur => {
+                    const data = (cur && typeof cur === 'object') ? Object.assign({}, cur) : {
+                        loss: Number(entry.loss || 0),
+                        commissionShare: commissionShare,
+                        prizePoolShare: prizePoolShare,
+                        createdAt: entry.createdAt || Date.now()
+                    };
+                    if (data.commissionDone === true || data.commissionApplying === true) return;
+                    data.commissionApplying = true;
+                    return data;
+                });
+
+                if (claimComm.committed) {
+                    try {
+                        const commRes = await db.ref('gamePool/companyProfit').transaction(cur =>
+                            Number((Math.max(0, Number(cur || 0)) + commissionShare).toFixed(2))
+                        );
+                        if (commRes.committed) {
+                            commissionDone = true;
+                            if (commRes.snapshot) {
+                                gzSharedPool.companyProfit = Math.max(0, Number(commRes.snapshot.val() || 0));
+                            }
+                            await receiptRef.update({
+                                commissionDone: true,
+                                commissionApplying: null,
+                                commissionAt: firebase.database.ServerValue.TIMESTAMP
+                            });
+                        } else {
+                            await receiptRef.update({ commissionApplying: null }).catch(() => {});
+                        }
+                    } catch (err) {
+                        await receiptRef.update({ commissionApplying: null }).catch(() => {});
+                        return false;
+                    }
+                } else {
+                    const fresh = (await receiptRef.once('value').catch(() => ({ val: () => null }))).val();
+                    commissionDone = !!(fresh && fresh.commissionDone === true);
+                }
+            }
+
+            // Step 3: Claim and apply Prize Pool share once (only if not yet done)
+            if (!prizeDone) {
+                const claimPrize = await receiptRef.transaction(cur => {
+                    const data = (cur && typeof cur === 'object') ? Object.assign({}, cur) : {
+                        loss: Number(entry.loss || 0),
+                        commissionShare: commissionShare,
+                        prizePoolShare: prizePoolShare,
+                        createdAt: entry.createdAt || Date.now()
+                    };
+                    if (data.prizeDone === true || data.prizeApplying === true) return;
+                    data.prizeApplying = true;
+                    return data;
+                });
+
+                if (claimPrize.committed) {
+                    try {
+                        const prizeRes = await db.ref('gamePool/availableBalance').transaction(cur =>
+                            Number((Math.max(0, Number(cur || 0)) + prizePoolShare).toFixed(2))
+                        );
+                        if (prizeRes.committed) {
+                            prizeDone = true;
+                            if (prizeRes.snapshot) {
+                                gzSharedPool.availableBalance = Math.max(0, Number(prizeRes.snapshot.val() || 0));
+                            }
+                            await receiptRef.update({
+                                prizeDone: true,
+                                prizeApplying: null,
+                                prizeAt: firebase.database.ServerValue.TIMESTAMP
+                            });
+                        } else {
+                            await receiptRef.update({ prizeApplying: null }).catch(() => {});
+                        }
+                    } catch (err) {
+                        await receiptRef.update({ prizeApplying: null }).catch(() => {});
+                        return false;
+                    }
+                } else {
+                    const fresh = (await receiptRef.once('value').catch(() => ({ val: () => null }))).val();
+                    prizeDone = !!(fresh && fresh.prizeDone === true);
+                }
+            }
+
+            gzRenderPoolCommissionUI();
+
+            if (commissionDone && prizeDone) {
+                gzRemoveFromPoolQueue(safeKey);
+                return true;
+            } else {
+                const q = gzReadLocalPoolQueue();
+                if (q[safeKey]) {
+                    q[safeKey].commissionDone = commissionDone;
+                    q[safeKey].prizeDone = prizeDone;
+                    gzWriteLocalPoolQueue(q);
+                }
+                return false;
+            }
+        }
+
+        async function gzFlushPendingPoolQueue() {
+            if (gzPoolFlushInProgress || !auth.currentUser) return;
+            if (navigator.onLine === false) return;
+            const q = gzReadLocalPoolQueue();
+            const keys = Object.keys(q);
+            if (!keys.length) return;
+
+            gzPoolFlushInProgress = true;
+            try {
+                for (const k of keys) {
+                    const item = q[k];
+                    if (!item || item.uid !== auth.currentUser.uid) continue;
+                    await gzProcessSinglePoolEntry(item);
+                }
+            } finally {
+                gzPoolFlushInProgress = false;
+            }
+        }
+
         function gzPoolRecordLoss(netLossAmount, gameSessionId) {
-            // Every completed paid session is included, regardless of cash/bonus source.
-            // netLossAmount must be the actual stake minus the gross return for that session.
-            const loss = Number(netLossAmount || 0);
+            // User balance & stats are saved first; pool allocation runs right after and
+            // retries safely upon reconnect without ever double-counting the same session.
+            const loss = Number(Number(netLossAmount || 0).toFixed(2));
             if (!(Number.isFinite(loss) && loss > 0)) {
-                console.warn('[Gaming Zone BD] Pool allocation skipped: invalid/non-positive net loss', netLossAmount, gameSessionId || 'unspecified');
                 return Promise.resolve(false);
             }
             if (!auth.currentUser) {
-                console.error('[Gaming Zone BD] Pool allocation blocked: Firebase user is not authenticated.');
                 return Promise.resolve(false);
             }
-            const sessionKey = String(gameSessionId || '');
-            if (sessionKey && gzLossSessionsSubmitted.has(sessionKey)) return Promise.resolve(false);
-            if (sessionKey) gzLossSessionsSubmitted.add(sessionKey);
+            const rawKey = String(gameSessionId || ('session_' + auth.currentUser.uid + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)));
+            const safeKey = gzSanitizeKey(rawKey);
+            if (gzLossSessionsSubmitted.has(safeKey)) return Promise.resolve(false);
+            gzLossSessionsSubmitted.add(safeKey);
 
             const commissionShare = Number((loss * 0.01).toFixed(2));
             const prizePoolShare = Number((loss - commissionShare).toFixed(2));
-            console.info('[Gaming Zone BD] Recording net loss allocation:', { session: sessionKey || 'unspecified', loss, commissionShare, prizePoolShare, uid: auth.currentUser.uid });
-            const commissionRef = db.ref('gamePool/companyProfit');
-            const prizeRef = db.ref('gamePool/availableBalance');
 
-            // Child-level transactions are required by the current free-plan rules.
-            // Wait for both writes and surface failures instead of silently assuming success.
-            return Promise.all([
-                commissionRef.transaction(cur => Number((Math.max(0, Number(cur || 0)) + commissionShare).toFixed(2))),
-                prizeRef.transaction(cur => Number((Math.max(0, Number(cur || 0)) + prizePoolShare).toFixed(2)))
-            ]).then(results => {
-                const commissionResult = results[0];
-                const prizeResult = results[1];
-                if (!commissionResult.committed || !prizeResult.committed) {
-                    console.error('Pool allocation incomplete for session:', gameSessionId || 'unspecified', results);
-                    if (sessionKey) gzLossSessionsSubmitted.delete(sessionKey);
-                    return false;
-                }
-                if (commissionResult.snapshot) gzSharedPool.companyProfit = Math.max(0, Number(commissionResult.snapshot.val() || 0));
-                if (prizeResult.snapshot) gzSharedPool.availableBalance = Math.max(0, Number(prizeResult.snapshot.val() || 0));
-                gzRenderPoolCommissionUI();
-                return true;
-            }).catch(err => {
-                console.error('Pool allocation failed for session:', gameSessionId || 'unspecified', err);
-                if (sessionKey) gzLossSessionsSubmitted.delete(sessionKey);
-                return false;
+            // Save locally first so even if network drops immediately, it will be verified and synced later
+            gzEnqueuePoolAllocation(safeKey, auth.currentUser.uid, loss, commissionShare, prizePoolShare);
+
+            // Defer slightly so the user's balance & game stats save settles cleanly first
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    gzFlushPendingPoolQueue().then(() => resolve(true)).catch(() => resolve(false));
+                }, 450);
             });
         }
+
+        setInterval(function() {
+            if (!document.hidden && navigator.onLine !== false && auth.currentUser) {
+                gzFlushPendingPoolQueue();
+            }
+        }, 15000);
 
         // Strict rule: a player can NEVER win more than the current Shared Prize Pool balance.
         function gzPoolClaimWin(requestedWin, onResult) {
@@ -2212,7 +2398,10 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             gzScheduleAviatorFrame();
         }
         window.addEventListener('offline', stopAviatorLoopForOffline);
-        window.addEventListener('online', startAviatorLoopIfOnline);
+        window.addEventListener('online', function() {
+            startAviatorLoopIfOnline();
+            setTimeout(gzFlushPendingPoolQueue, 800);
+        });
         function activateAviatorAfterClockSync() {
             if (!aviatorFirebaseConnected || navigator.onLine === false || !aviatorServerTimeOffsetReady) {
                 stopAviatorLoopForOffline();
@@ -2224,8 +2413,12 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         }
         db.ref('.info/connected').on('value', function(snapshot) {
             aviatorFirebaseConnected = snapshot.val() === true;
-            if (aviatorFirebaseConnected && navigator.onLine !== false) activateAviatorAfterClockSync();
-            else stopAviatorLoopForOffline();
+            if (aviatorFirebaseConnected && navigator.onLine !== false) {
+                activateAviatorAfterClockSync();
+                setTimeout(gzFlushPendingPoolQueue, 1000);
+            } else {
+                stopAviatorLoopForOffline();
+            }
         });
         db.ref('.info/serverTimeOffset').on('value', function(snapshot) {
             const v = Number(snapshot.val());
@@ -3259,6 +3452,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 });
                 watchAviatorBetState(user);
                 if (window.gzWatchWallets) window.gzWatchWallets(user);
+                setTimeout(gzFlushPendingPoolQueue, 1500);
                 setTimeout(function() { if (window.gzRecoverWithdrawDebits) window.gzRecoverWithdrawDebits(user.uid); }, 6000);
             } else {
                 if (aviatorBetsListener) {
