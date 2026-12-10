@@ -2010,9 +2010,12 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             gzRenderPoolCommissionUI();
         });
 
+        // TEMPORARY SAFE MODE (Cloud Functions not deployed):
+        // Do not move stake/pool money from the browser. A client-side pool credit here
+        // can race with settlements and can be forged by a modified client. Keep this
+        // hook inert until stake debit + pool credit are moved into one server transaction.
         function gzPoolAddBet(betAmount) {
-            // Deposit stays in user balance; pool receives 99% of net game loss (after 1% commission filter)
-            return;
+            return Promise.resolve(false);
         }
 
         const gzLossSessionsSubmitted = new Set();
