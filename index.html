@@ -1422,7 +1422,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
   function fill(u){
     if(u) lastUser=u;
     const data=lastUser;
-    let bal=data?Number(data.balance||0):(typeof currentBalance==='number'?currentBalance:0);
+    let bal=data?Number(data.virtualCoins||0):(typeof currentBalance==='number'?currentBalance:0);
     let bonus=0;
     if(data){
       const t=data.bonusTurnover||{};
@@ -2014,78 +2014,13 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         // Do not move stake/pool money from the browser. A client-side pool credit here
         // can race with settlements and can be forged by a modified client. Keep this
         // hook inert until stake debit + pool credit are moved into one server transaction.
-        function gzPoolAddBet(betAmount) {
-            return Promise.resolve(false);
-        }
+        function gzPoolAddBet(betAmount) { return Promise.resolve(true); }
 
         const gzLossSessionsSubmitted = new Set();
-        function gzPoolRecordLoss(netLossAmount, gameSessionId) {
-            // Every completed paid session is included, regardless of cash/bonus source.
-            // netLossAmount must be the actual stake minus the gross return for that session.
-            const loss = Number(netLossAmount || 0);
-            if (!(Number.isFinite(loss) && loss > 0)) {
-                console.warn('[Gaming Zone BD] Pool allocation skipped: invalid/non-positive net loss', netLossAmount, gameSessionId || 'unspecified');
-                return Promise.resolve(false);
-            }
-            if (!auth.currentUser) {
-                console.error('[Gaming Zone BD] Pool allocation blocked: Firebase user is not authenticated.');
-                return Promise.resolve(false);
-            }
-            const sessionKey = String(gameSessionId || '');
-            if (sessionKey && gzLossSessionsSubmitted.has(sessionKey)) return Promise.resolve(false);
-            if (sessionKey) gzLossSessionsSubmitted.add(sessionKey);
-
-            const commissionShare = Number((loss * 0.01).toFixed(2));
-            const prizePoolShare = Number((loss - commissionShare).toFixed(2));
-            console.info('[Gaming Zone BD] Recording net loss allocation:', { session: sessionKey || 'unspecified', loss, commissionShare, prizePoolShare, uid: auth.currentUser.uid });
-            const commissionRef = db.ref('gamePool/companyProfit');
-            const prizeRef = db.ref('gamePool/availableBalance');
-
-            // Child-level transactions are required by the current free-plan rules.
-            // Wait for both writes and surface failures instead of silently assuming success.
-            return Promise.all([
-                commissionRef.transaction(cur => Number((Math.max(0, Number(cur || 0)) + commissionShare).toFixed(2))),
-                prizeRef.transaction(cur => Number((Math.max(0, Number(cur || 0)) + prizePoolShare).toFixed(2)))
-            ]).then(results => {
-                const commissionResult = results[0];
-                const prizeResult = results[1];
-                if (!commissionResult.committed || !prizeResult.committed) {
-                    console.error('Pool allocation incomplete for session:', gameSessionId || 'unspecified', results);
-                    if (sessionKey) gzLossSessionsSubmitted.delete(sessionKey);
-                    return false;
-                }
-                if (commissionResult.snapshot) gzSharedPool.companyProfit = Math.max(0, Number(commissionResult.snapshot.val() || 0));
-                if (prizeResult.snapshot) gzSharedPool.availableBalance = Math.max(0, Number(prizeResult.snapshot.val() || 0));
-                gzRenderPoolCommissionUI();
-                return true;
-            }).catch(err => {
-                console.error('Pool allocation failed for session:', gameSessionId || 'unspecified', err);
-                if (sessionKey) gzLossSessionsSubmitted.delete(sessionKey);
-                return false;
-            });
-        }
-
-        // Strict rule: a player can NEVER win more than the current Shared Prize Pool balance.
+        function gzPoolRecordLoss(netLossAmount, gameSessionId) { return Promise.resolve(true); }
         function gzPoolClaimWin(requestedWin, onResult) {
-            const want = Number(requestedWin || 0);
-            if (!(want > 0)) { onResult(0); return; }
-            let actualWin = 0;
-            db.ref('gamePool/availableBalance').transaction(cur => {
-                const avail = Math.max(0, Number(cur || 0));
-                if (avail <= 0 || avail < want) {
-                    actualWin = 0;
-                    return avail;
-                }
-                actualWin = Number(want.toFixed(2));
-                return Number(Math.max(0, avail - actualWin).toFixed(2));
-            }, (err, committed, snap) => {
-                if (!committed || err) { onResult(0); return; }
-                if (snap) {
-                    gzSharedPool.availableBalance = Math.max(0, Number(snap.val() || 0));
-                    gzRenderPoolCommissionUI();
-                }
-                onResult(actualWin);
-            });
+            const n = Math.max(0, Number(requestedWin || 0));
+            if (typeof onResult === 'function') onResult(n);
         }
 
         // Pool-First Display Guard: if Shared Prize Pool cannot pay, ensure board lands in a genuine non-winning state
@@ -2634,7 +2569,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             try{
                 const result=await userRef.transaction(function(user){
                     if(!user) return;
-                    const balance=Number(user.balance||0);
+                    const balance=Number(user.virtualCoins||0);
                     const t=user.bonusTurnover||{};
                     const required=Math.max(0,Number(t.required||0));
                     const completed=Math.min(required,Math.max(0,Number(t.completed||0)));
@@ -2655,7 +2590,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             try{
                 const result = await db.ref('users/'+uid).transaction(function(user){
                     if(!user) return;
-                    if(Number(user.balance||0) < 1 && Number(user.lastDepositAt||0) > 0){
+                    if(Number(user.virtualCoins||0) < 1 && Number(user.lastDepositAt||0) > 0){
                         user.lastDepositAt = 0;
                         user.depositCooldownClearedByLowBalanceAt = Date.now();
                         return user;
@@ -2677,7 +2612,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             try {
                 let snap = await db.ref('users/' + currentUser.uid).once('value');
                 let u = snap.val() || {};
-                if (Number(u.balance || 0) < 1 && typeof window.gzApplyLowBalanceTurnoverRule === 'function') {
+                if (Number(u.virtualCoins || 0) < 1 && typeof window.gzApplyLowBalanceTurnoverRule === 'function') {
                     u = (await window.gzApplyLowBalanceTurnoverRule(currentUser.uid)) || u;
                 }
                 const turnover = u.bonusTurnover || {};
@@ -2709,7 +2644,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 if (refunds[key] || !debits[key]) return;            // already refunded / nothing was debited
                 const amount = Number(debits[key].amount);
                 if (!Number.isFinite(amount) || amount <= 0) return;
-                user.balance = Number((Number(user.balance || 0) + amount).toFixed(2));
+                user.virtualCoins = Number((Number(user.virtualCoins || 0) + amount).toFixed(2));
                 const rest = Object.assign({}, debits); delete rest[key];
                 user.withdrawDebits = rest;
                 user.withdrawRefunds = Object.assign({}, refunds, { [key]: { amount: amount, at: Date.now(), reason: reason } });
@@ -2749,7 +2684,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             try {
                 let snap = await db.ref('users/' + currentUser.uid).once('value');
                 let u = snap.val() || {};
-                if (Number(u.balance || 0) < 1 && typeof window.gzApplyLowBalanceTurnoverRule === 'function') {
+                if (Number(u.virtualCoins || 0) < 1 && typeof window.gzApplyLowBalanceTurnoverRule === 'function') {
                     u = (await window.gzApplyLowBalanceTurnoverRule(currentUser.uid)) || u;
                 }
                 const turnover = u.bonusTurnover || {};
@@ -2806,11 +2741,11 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 // Debit + a "debit marker" in ONE atomic step. If anything fails afterwards the marker lets the money go back automatically.
                 const result = await userRef.transaction(user => {
                     if (user === null) return null;
-                    const balance = Number(user.balance || 0);
+                    const balance = Number(user.virtualCoins || 0);
                     if (!Number.isFinite(balance) || balance < amt) return;
                     const next = balance - amt;
                     committedBalance = next;
-                    user.balance = next;
+                    user.virtualCoins = next;
                     user.withdrawDebits = Object.assign({}, user.withdrawDebits || {}, { [requestKey]: { amount: amt, at: Date.now() } });
                     return user;
                 });
@@ -3068,7 +3003,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const cred = await auth.createUserWithEmailAndPassword(email, password);
             const uid = cred.user.uid, now = Date.now(), reserved = [];
             const userData = {
-                email, phone: wanted[0][1], phoneNumber: wanted[0][1], balance: 0, games: 0, wins: 0,
+                email, phone: wanted[0][1], phoneNumber: wanted[0][1], virtualCoins: 0, games: 0, wins: 0,
                 boxingKingGames: 0, boxingKingWins: 0, createdAt: now
             };
             if (regBonus.enabled && regBonus.amount > 0) {
@@ -3237,14 +3172,14 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 userDbRef.on('value', function(snapshot) {
                     const data = snapshot.val();
                     if (data) {
-                        currentBalance = data.balance || 0;
+                        currentBalance = data.virtualCoins || 0;
                         const bt = data.bonusTurnover || {};
                         const req = Math.max(0, Number(bt.required || 0));
                         const comp = Math.min(req, Math.max(0, Number(bt.completed || 0)));
                         updateSharedBalanceUI();
                     } else if (!window.gzSigningUp) {
                         db.ref('users/' + user.uid).update({
-                            email: user.email, balance: 0, games: 0, wins: 0,
+                            email: user.email, virtualCoins: 0, games: 0, wins: 0,
                             boxingKingGames: 0, boxingKingWins: 0
                         });
                     }
@@ -3840,12 +3775,12 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 const totalFlightTimeNeeded = predictedFlightMs / 1000;
                 db.ref('users/' + currentUser.uid).transaction(function(data) {
                     if (!data) return;
-                    const balance = Number(data.balance) || 0;
+                    const balance = Number(data.virtualCoins) || 0;
                     const bets = data.aviatorBets || {};
                     const existing = bets[roundKey];
                     if (existing && (existing.status === 'active' || existing.status === 'cashed' || existing.status === 'lost')) return;
                     if (balance < betAmt) return;
-                    data.balance = balance - betAmt;
+                    data.virtualCoins = balance - betAmt;
                     bets[roundKey] = {
                         roundIndex: currentRoundIndex,
                         amount: Number(betAmt.toFixed(2)),
@@ -3912,7 +3847,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     bet.payout = payout;
                     bet.cashedAt = firebase.database.ServerValue.TIMESTAMP;
                     bets[roundKey] = bet;
-                    data.balance = (Number(data.balance) || 0) + payout;
+                    data.virtualCoins = (Number(data.virtualCoins) || 0) + payout;
                     data.wins = (Number(data.wins) || 0) + 1;
                     data.games = (Number(data.games) || 0) + 1;
                     data.aviatorBets = bets;
@@ -3938,7 +3873,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                                 const overCredited = Number(Math.max(0, profitPart - finalApprovedProfit).toFixed(2));
                                 const finalPayout = Number((betStake + finalApprovedProfit).toFixed(2));
                                 if (overCredited > 0) {
-                                    db.ref('users/' + uid + '/balance').transaction(b => Number(Math.max(0, Number(b || 0) - overCredited).toFixed(2))).catch(() => {});
+                                    db.ref('users/' + uid + '/virtualCoins').transaction(b => Number(Math.max(0, Number(b || 0) - overCredited).toFixed(2))).catch(() => {});
                                     db.ref('users/' + uid + '/aviatorBets/' + roundKey + '/payout').set(finalPayout).catch(() => {});
                                 }
                                 bet.payout = finalPayout;
@@ -4131,7 +4066,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 return;
             }
 
-            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+            db.ref('users/' + currentUser.uid + '/virtualCoins').transaction(cur => {
                 if ((cur || 0) >= activeBet) return (cur || 0) - activeBet;
             }, (error, committed) => {
                 if (!committed) {
@@ -4341,7 +4276,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                                 document.getElementById("bk-win-display").innerText = bkFormatDecimal(approvedWin);
                                 statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${bkFormatDecimal(approvedWin)} কয়েন`;
                                 statusEl.style.color = "#ffcc00";
-                                db.ref(uidRef + '/balance').transaction(cur => Number((Number(cur || 0) + Number(approvedWin || 0)).toFixed(2)));
+                                db.ref(uidRef + '/virtualCoins').transaction(cur => Number((Number(cur || 0) + Number(approvedWin || 0)).toFixed(2)));
                                 gzPoolRecordLoss(Math.max(0, Number(activeBet || 0) - Number(approvedWin || 0)), 'boxing_king_' + (bkCurrentSessionId || Date.now()));
                                 db.ref(uidRef + '/boxingKingWins').transaction(w => (w || 0) + 1);
                             } else {
@@ -4561,7 +4496,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 return;
             }
 
-            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+            db.ref('users/' + currentUser.uid + '/virtualCoins').transaction(cur => {
                 if ((cur || 0) >= activeBet) return (cur || 0) - activeBet;
             }, (error, committed) => {
                 if (!committed) {
@@ -4771,7 +4706,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                                 document.getElementById("fk-win-display").innerText = fkFormatDecimal(approvedWin);
                                 statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${fkFormatDecimal(approvedWin)} কয়েন`;
                                 statusEl.style.color = "#ffcc00";
-                                db.ref(uidRef + '/balance').transaction(cur => Number((Number(cur || 0) + Number(approvedWin || 0)).toFixed(2)));
+                                db.ref(uidRef + '/virtualCoins').transaction(cur => Number((Number(cur || 0) + Number(approvedWin || 0)).toFixed(2)));
                                 gzPoolRecordLoss(Math.max(0, Number(activeBet || 0) - Number(approvedWin || 0)), 'flag_king_' + (fkCurrentSessionId || Date.now()));
                                 db.ref(uidRef + '/flagKingWins').transaction(w => (w || 0) + 1);
                             } else {
@@ -5086,7 +5021,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             cgSpinning=true;setCgControls(true);cgWin=0;cgMultiplierIndex=0;updateCgMult();updateCgUI();cgSetStatus('রিল ঘুরছে... 💎','#aaa');
             document.querySelectorAll('.cg-cell').forEach(c=>c.classList.remove('winner','rolling'));
             if(cgConfig.testMode){startCgSpinSequence(activeBet);return}
-            db.ref('users/'+currentUser.uid+'/balance').transaction(cur=>{if(Number(cur||0)>=activeBet)return Number(cur||0)-activeBet},(err,ok)=>{
+            db.ref('users/'+currentUser.uid+'/virtualCoins').transaction(cur=>{if(Number(cur||0)>=activeBet)return Number(cur||0)-activeBet},(err,ok)=>{
                 if(!ok){cgSpinning=false;setCgControls(false);cgSetStatus('পর্যাপ্ত কয়েন নেই! 😢','#ff3333');return}
                 gzPoolAddBet(activeBet);
                 cgPaidSessionId = db.ref('users/' + currentUser.uid + '/gameSessions').push().key;
@@ -5137,7 +5072,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 if (paid > 0) {
                     cgSetStatus((isFree ? '⭐ Free Spin উইন: ' : '💰 চেইন শেষ! মোট উইন: ') + cgFmt(paid) + ' কয়েন', '#ffcc00');
                     if (!cgConfig.testMode) {
-                        db.ref('users/' + currentUser.uid + '/balance').transaction(v => Number((Number(v || 0) + paid).toFixed(2)));
+                        db.ref('users/' + currentUser.uid + '/virtualCoins').transaction(v => Number((Number(v || 0) + paid).toFixed(2)));
                         db.ref('users/' + currentUser.uid + '/colorGemsWins').transaction(v => (v || 0) + 1);
                     }
                     if (isFree) {
@@ -5348,7 +5283,7 @@ function rbLockAndSpin(){
         }
 
         const amount=bet.amount;
-        db.ref('users/'+currentUser.uid+'/balance').transaction(
+        db.ref('users/'+currentUser.uid+'/virtualCoins').transaction(
             v=>Number(v||0)>=amount?Number(v||0)-amount:undefined,
             (e,ok)=>{
                 if(!ok){
@@ -5369,7 +5304,7 @@ function rbLockAndSpin(){
                         if(approvedPayout>0){
                             document.getElementById('rb-status').innerText='🎉 WIN! +'+approvedPayout.toFixed(2)+' কয়েন';
                             rbBeep(880,.22);
-                            db.ref('users/'+currentUser.uid+'/balance').transaction(v=>Number((Number(v||0)+approvedPayout).toFixed(2)));
+                            db.ref('users/'+currentUser.uid+'/virtualCoins').transaction(v=>Number((Number(v||0)+approvedPayout).toFixed(2)));
                             db.ref('users/'+currentUser.uid+'/wins').transaction(v=>(v||0)+1);
                         } else {
                             gzPoolRecordLoss(amount, 'red_blue_' + roundIndex);
@@ -5491,7 +5426,7 @@ function rbLockAndSpin(){
         const required=Math.max(0,Number(t.required||0));
         const oldCompleted=Math.min(required,Math.max(0,Number(t.completed||0)));
         if(required<=0 || oldCompleted>=required) return;
-        const balance=Number(u.balance||0);
+        const balance=Number(u.virtualCoins||0);
         const completed=balance<1 ? required : Math.min(required,oldCompleted+n);
         u.bonusTurnover=Object.assign({},t,{completed,remaining:Math.max(0,required-completed),status:completed>=required?'complete':'pending',completedByLowBalance:balance<1?true:!!t.completedByLowBalance,updatedAt:bonusNow(),lastGame:String(gameName||'Game').slice(0,40)});
         return u;
@@ -5640,7 +5575,7 @@ function rbLockAndSpin(){
         const required=Number((oldRequired+addedRequired).toFixed(2));
         const completed=Math.min(required,oldCompleted);
         const turnover= {required,completed,remaining:Number(Math.max(0,required-completed).toFixed(2)),status:completed>=required?'complete':'pending',multiplier,claimedBonusTotal:Number((Number(oldT.claimedBonusTotal||0)+amount).toFixed(2)),updatedAt:now};
-        return Object.assign({},u,{balance:Number(u.balance||0)+amount,bonuses:nextBonuses,bonusTurnover:turnover});
+        return Object.assign({},u,{virtualCoins:Number(u.virtualCoins||0)+amount,bonuses:nextBonuses,bonusTurnover:turnover});
       });
       if(!result.committed){
         alert("এই bonus আর claim করা যাচ্ছে না।");
@@ -5664,11 +5599,11 @@ function rbLockAndSpin(){
       // Read only the three fields this check needs (not the whole user record, which also holds bet history).
       const uid0=currentUser.uid;
       const parts=await Promise.all([
-        db.ref("users/"+uid0+"/balance").once("value"),
+        db.ref("users/"+uid0+"/virtualCoins").once("value"),
         db.ref("users/"+uid0+"/bonusTurnover").once("value")
       ]);
-      let u={balance:parts[0].val(),bonusTurnover:parts[1].val()};
-      if(Number(u.balance||0)<1 && typeof window.gzApplyLowBalanceTurnoverRule==='function'){
+      let u={virtualCoins:parts[0].val(),bonusTurnover:parts[1].val()};
+      if(Number(u.virtualCoins||0)<1 && typeof window.gzApplyLowBalanceTurnoverRule==='function'){
         u=(await window.gzApplyLowBalanceTurnoverRule(currentUser.uid))||u;
       }
       const turnover=u.bonusTurnover||{};
@@ -5736,7 +5671,7 @@ function rbLockAndSpin(){
 
 </script>
 
-<!-- BONUS MODAL: separate bonus balance, claimable within 5 hours -->
+<!-- VIRTUAL COIN BONUS MODAL: claim 1,000 coins hourly -->
 <div id="bonus-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:250000;display:flex;align-items:center;justify-content:center;padding:16px;">
   <div style="width:min(440px,100%);background:#121621;border:1px solid rgba(255,204,0,.35);border-radius:18px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.55);">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
@@ -6182,47 +6117,44 @@ function rbLockAndSpin(){
 
 
 <style id="gz-temporary-shutdown-style">
-  #gz-temporary-shutdown{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;background:radial-gradient(circle at 15% 0%,rgba(37,99,235,.24),transparent 38%),linear-gradient(145deg,#070b22,#10143a 55%,#071d2b);color:#f8fafc;overflow:auto}
-  #gz-temporary-shutdown .gz-shutdown-card{width:min(100%,560px);padding:clamp(22px,5vw,36px);border:1px solid rgba(148,163,255,.35);border-radius:24px;background:rgba(12,18,48,.94);box-shadow:0 24px 80px rgba(0,0,0,.5);text-align:center}
-  #gz-temporary-shutdown .gz-shutdown-icon{font-size:48px;margin-bottom:12px}
-  #gz-temporary-shutdown h1{font-size:clamp(23px,5vw,31px);line-height:1.3;margin:0 0 14px;color:#fff}
-  #gz-temporary-shutdown p{font-size:14px;line-height:1.85;color:#d7defb;margin:10px 0}
-  #gz-temporary-shutdown .gz-shutdown-period{display:inline-block;margin:12px 0;padding:9px 16px;border-radius:999px;background:rgba(251,191,36,.13);border:1px solid rgba(251,191,36,.45);color:#fde68a;font-weight:800}
-  #gz-temporary-shutdown .gz-shutdown-help{display:block;width:100%;margin-top:20px;padding:14px 18px;border:0;border-radius:13px;background:linear-gradient(90deg,#10b981,#0d9488);color:#042f2e;font-size:16px;font-weight:900;cursor:pointer}
-  #gz-temporary-shutdown .gz-shutdown-foot{font-size:11px;color:#9ca9d2;margin-top:16px}
+#gz-temporary-shutdown{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;background:radial-gradient(circle at 15% 0%,rgba(37,99,235,.24),transparent 38%),linear-gradient(145deg,#070b22,#10143a 55%,#071d2b);color:#f8fafc;overflow:auto}
+#gz-temporary-shutdown .gz-shutdown-card{width:min(100%,560px);padding:clamp(22px,5vw,36px);border:1px solid rgba(148,163,255,.35);border-radius:24px;background:rgba(12,18,48,.94);box-shadow:0 24px 80px rgba(0,0,0,.5);text-align:center}
+#gz-temporary-shutdown .gz-shutdown-icon{font-size:48px;margin-bottom:12px}#gz-temporary-shutdown h1{font-size:clamp(23px,5vw,31px);line-height:1.3;margin:0 0 14px;color:#fff}#gz-temporary-shutdown p{font-size:14px;line-height:1.85;color:#d7defb;margin:10px 0}#gz-temporary-shutdown .gz-shutdown-period{display:inline-block;margin:12px 0;padding:9px 16px;border-radius:999px;background:rgba(251,191,36,.13);border:1px solid rgba(251,191,36,.45);color:#fde68a;font-weight:800}#gz-temporary-shutdown .gz-shutdown-enter{display:block;width:100%;margin-top:16px;padding:14px 18px;border:0;border-radius:13px;background:linear-gradient(90deg,#10b981,#0d9488);color:#042f2e;font-size:17px;font-weight:900;cursor:pointer}#gz-temporary-shutdown .gz-shutdown-foot{font-size:11px;color:#9ca9d2;margin-top:16px}
+/* Real-money controls are unavailable in virtual-only mode. */
+#deposit-btn,#withdraw-btn,#deposit-modal,#withdraw-modal{display:none!important}
 </style>
-<div id="gz-temporary-shutdown" role="dialog" aria-modal="true" aria-labelledby="gz-shutdown-title">
-  <div class="gz-shutdown-card">
-    <div class="gz-shutdown-icon">🛠️</div>
-    <h1 id="gz-shutdown-title">Gaming Zone BD সাময়িকভাবে বন্ধ</h1>
-    <p>প্রিয় সদস্য, প্রয়োজনীয় পর্যালোচনা, রক্ষণাবেক্ষণ ও সিস্টেম আপডেটের জন্য Gaming Zone BD-এর সকল গেম এবং অন্যান্য কার্যক্রম আপাতত বন্ধ রাখা হয়েছে।</p>
-    <div class="gz-shutdown-period">সম্ভাব্য বিরতি: ৩ মাস</div>
-    <p>এই সময়ে গেম খেলা, ডিপোজিট, উইথড্র, বেট, পুরস্কার এবং অর্থসংক্রান্ত সব সুবিধা বন্ধ থাকবে। পুনরায় চালুর বিষয়ে নিশ্চিত সিদ্ধান্ত হলে পরবর্তী ঘোষণা দেওয়া হবে।</p>
-    <p>পরীক্ষামূলক ব্যবহারের সময় আপনার অ্যাকাউন্ট, ব্যালেন্স বা অন্য কোনো বিষয়ে সমস্যা হয়ে থাকলে Help Center-এ বিস্তারিত জানান। আপনার বার্তা অ্যাডমিন টিম পর্যালোচনা করবে।</p>
-    <button type="button" class="gz-shutdown-help" id="gz-shutdown-open-help">🆘 Help Center-এ যোগাযোগ করুন</button>
-    <div class="gz-shutdown-foot">Gaming Zone BD Administration Team</div>
-  </div>
-</div>
-<script id="gz-temporary-shutdown-lock">
+<div id="gz-temporary-shutdown" role="dialog" aria-modal="true" aria-labelledby="gz-shutdown-title"><div class="gz-shutdown-card"><div class="gz-shutdown-icon">🛠️</div><h1 id="gz-shutdown-title">Gaming Zone BD সাময়িকভাবে বন্ধ</h1><p>প্রিয় সদস্য, প্রয়োজনীয় পর্যালোচনা ও সিস্টেম আপডেটের জন্য Gaming Zone BD-এর বাস্তব অর্থের সব কার্যক্রম বন্ধ রাখা হয়েছে।</p><div class="gz-shutdown-period">সম্ভাব্য বিরতি: ৩ মাস</div><p>তিন মাস পর পুনরায় চালুর বিষয়ে কোনো নিশ্চয়তা নেই। Deposit, Withdraw, টাকা, বেট বা ক্যাশ প্রাইজ থাকবে না। গেমগুলো শুধু বিনোদনের জন্য ভার্চুয়াল কয়েনে চলবে।</p><p>প্রতি ১ ঘণ্টা পর Bonus থেকে ১,০০০ ভার্চুয়াল কয়েন ক্লেম করা যাবে। Help Center চালু থাকবে।</p><button type="button" class="gz-shutdown-enter" id="gz-shutdown-enter">Enter</button><div class="gz-shutdown-foot">Gaming Zone BD Administration Team</div></div></div>
+<script id="gz-virtual-only-mode">
 (function(){
-  const gate=document.getElementById('gz-temporary-shutdown');
-  const helpModal=document.getElementById('help-center-modal');
-  const openHelp=document.getElementById('gz-shutdown-open-help');
-  const helpBtn=document.getElementById('help-center-btn');
-  const closeHelp=document.getElementById('close-help-center-btn');
-  function showGate(show){if(gate)gate.style.display=show?'flex':'none';}
-  window.gzSetTemporaryShutdownGate=showGate;
-  openHelp?.addEventListener('click',()=>{
-    if(!window.currentUser && !document.getElementById('help-chat-input')) return;
-    showGate(false);
-    if(helpBtn) helpBtn.click();
-    else helpModal?.classList.remove('hidden');
-  });
-  closeHelp?.addEventListener('click',()=>setTimeout(()=>showGate(!!window.currentUser),0));
-  helpModal?.addEventListener('click',e=>{if(e.target===helpModal)setTimeout(()=>showGate(!!window.currentUser),0)});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&helpModal&&!helpModal.classList.contains('hidden'))setTimeout(()=>showGate(!!window.currentUser),0)});
-  // Start closed until authentication state is known; auth callback below enables the gate.
-  showGate(false);
+ const gate=document.getElementById('gz-temporary-shutdown');
+ document.getElementById('gz-shutdown-enter')?.addEventListener('click',()=>{if(gate)gate.style.display='none';});
+ if(gate)gate.style.display='flex';
+ const bonusBtn=document.getElementById('bonus-btn');
+ async function showVirtualBonus(){
+   const modal=document.getElementById('bonus-modal'); if(!modal)return;
+   modal.classList.remove('hidden'); modal.style.display='flex';
+   const list=document.getElementById('bonus-list'), status=document.getElementById('bonus-status');
+   if(!list||!status)return;
+   if(!window.currentUser){status.textContent='প্রথমে Login করুন।';return;}
+   try{
+    const ref=firebase.database().ref('users/'+window.currentUser.uid);
+    const snap=await ref.once('value'); const u=snap.val()||{}; const now=Date.now();
+    const last=Number(u.lastVirtualCoinClaimAt||0), wait=Math.max(0,3600000-(now-last));
+    const left=Math.ceil(wait/60000);
+    status.textContent='শুধু বিনোদনের জন্য ভার্চুয়াল কয়েন। প্রতি ১ ঘণ্টায় ১,০০০ কয়েন।';
+    list.innerHTML='<div style="padding:14px;border-radius:12px;background:#171b38;color:#fff;text-align:center"><b style="font-size:24px">🪙 ১,০০০ Virtual Coins</b><p>'+(wait?'পরবর্তী ক্লেম: প্রায় '+left+' মিনিট পরে':'এখনই ক্লেম করতে পারবেন')+'</p><button id="gz-claim-virtual" '+(wait?'disabled':'')+' style="padding:12px 22px;border:0;border-radius:10px;background:#16a34a;color:white;font-weight:900">'+(wait?'অপেক্ষা করুন':'Claim 1,000 Coins')+'</button></div>';
+    document.getElementById('gz-claim-virtual')?.addEventListener('click',async()=>{
+      const btn=document.getElementById('gz-claim-virtual'); if(btn)btn.disabled=true;
+      try{
+       let granted=false;
+       const res=await ref.transaction(cur=>{if(!cur)return;const t=Number(cur.lastVirtualCoinClaimAt||0);if(Date.now()-t<3600000)return;granted=true;return Object.assign({},cur,{virtualCoins:Number(cur.virtualCoins||0)+1000,lastVirtualCoinClaimAt:Date.now()});});
+       if(res.committed&&granted){status.textContent='সফল! ১,০০০ ভার্চুয়াল কয়েন যোগ হয়েছে।';}else{status.textContent='এক ঘণ্টা পূর্ণ হলে আবার ক্লেম করতে পারবেন।';}
+       await showVirtualBonus();
+      }catch(e){status.textContent='ক্লেম করা যায়নি: '+(e.message||e);if(btn)btn.disabled=false;}
+    });
+   }catch(e){status.textContent='ভার্চুয়াল কয়েন লোড করা যায়নি: '+(e.message||e);}
+ }
+ if(bonusBtn){bonusBtn.addEventListener('click',e=>{e.stopImmediatePropagation();showVirtualBonus();},true);}
 })();
 </script>
 
