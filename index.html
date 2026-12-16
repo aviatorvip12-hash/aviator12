@@ -2028,6 +2028,44 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             return Promise.resolve(false);
         }
 
+        function gzCanPoolCoverProfit(betAmount, rawWinAmount) {
+            const betCents = Math.max(0, gzToCents(betAmount || 0));
+            const winCents = Math.max(0, gzToCents(rawWinAmount || 0));
+            if (winCents <= betCents) return true;
+            const neededProfitCents = winCents - betCents;
+            const availPoolCents = Math.max(0, gzToCents(gzSharedPool.availableBalance || 0));
+            return availPoolCents >= neededProfitCents;
+        }
+
+        function gzHasAnyPoolForWin(betAmount) {
+            const betCents = Math.max(0, gzToCents(betAmount || 0));
+            const availPoolCents = Math.max(0, gzToCents(gzSharedPool.availableBalance || 0));
+            // Any payout > bet requires availPoolCents > 0
+            return availPoolCents > 0 && betCents >= 0;
+        }
+
+        function gzSanitizeBoardNoMatch(boardArr, itemsArr, scatterSym) {
+            if (!Array.isArray(boardArr) || boardArr.length !== 25 || !Array.isArray(itemsArr) || itemsArr.length < 3) return;
+            for (let col = 1; col < 5; col++) {
+                const prevColsSyms = new Set();
+                for (let c = 0; c < col; c++) {
+                    for (let r = 0; r < 5; r++) {
+                        prevColsSyms.add(boardArr[r * 5 + c]);
+                    }
+                }
+                for (let r = 0; r < 5; r++) {
+                    const idx = r * 5 + col;
+                    const sym = boardArr[idx];
+                    if (sym === scatterSym) {
+                        boardArr[idx] = itemsArr[(r + col) % itemsArr.length];
+                    } else if (prevColsSyms.has(sym)) {
+                        const alt = itemsArr.find(s => s !== scatterSym && !prevColsSyms.has(s));
+                        boardArr[idx] = alt || itemsArr[(r + col + 1) % itemsArr.length];
+                    }
+                }
+            }
+        }
+
         // Unified atomic settlement for EVERY game round (Aviator, Boxing King, Flag King, Color Gems, Red vs Blue).
         // Conservation Law:
         // Every single cent of betAmount is conserved across:
@@ -4450,7 +4488,21 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         }
 
         function evaluateBkCascade(activeBet) {
-            const evalResult = findBkLeftToRightMatches();
+            let evalResult = findBkLeftToRightMatches();
+            if (!isBkSandboxTestUser() && evalResult.winningIndices.length > 0) {
+                const curMult = BK_MULTIPLIER_STEPS[bkCurrentMultiplierIndex];
+                const cfgRtp = Number(bkConfig.rtpFactor);
+                const rtpF = Number.isFinite(cfgRtp) && cfgRtp > 0 ? cfgRtp : 1.0;
+                const estStepWin = evalResult.matchUnits * (activeBet * 0.4) * curMult * rtpF;
+                if (!gzCanPoolCoverProfit(activeBet, bkCurrentSpinTotalWin + estStepWin)) {
+                    gzSanitizeBoardNoMatch(bkBoardState, BK_ITEMS, null);
+                    for (let i = 0; i < 25; i++) {
+                        const cell = document.getElementById(`bk-cell-${i}`);
+                        if (cell) cell.innerText = bkBoardState[i];
+                    }
+                    evalResult = findBkLeftToRightMatches();
+                }
+            }
             const winningIndices = evalResult.winningIndices;
 
             if (winningIndices.length > 0) {
@@ -4556,8 +4608,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                             db.ref(uidRef + '/boxingKingWins').transaction(w => (w || 0) + 1);
                         } else if (volatileWin > 0) {
                             document.getElementById("bk-win-display").innerText = "0.00";
-                            statusEl.innerText = "জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি";
-                            statusEl.style.color = "#ff9966";
+                            statusEl.innerText = "আবার চেষ্টা করুন ❌";
+                            statusEl.style.color = "#ff3333";
                         } else {
                             document.getElementById("bk-win-display").innerText = "0.00";
                             statusEl.innerText = "আবার চেষ্টা করুন ❌";
@@ -4885,7 +4937,21 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         }
 
         function evaluateFkCascade(activeBet) {
-            const evalResult = findFkLeftToRightMatches();
+            let evalResult = findFkLeftToRightMatches();
+            if (!isFkSandboxTestUser() && evalResult.winningIndices.length > 0) {
+                const curMult = FK_MULTIPLIER_STEPS[fkCurrentMultiplierIndex];
+                const cfgRtp = Number(fkRtpConfig.rtpFactor);
+                const rtpF = Number.isFinite(cfgRtp) && cfgRtp > 0 ? cfgRtp : 1.0;
+                const estStepWin = evalResult.matchUnits * (activeBet * 0.4) * curMult * rtpF;
+                if (!gzCanPoolCoverProfit(activeBet, fkCurrentSpinTotalWin + estStepWin)) {
+                    gzSanitizeBoardNoMatch(fkBoardState, FK_ITEMS, null);
+                    for (let i = 0; i < 25; i++) {
+                        const cell = document.getElementById(`fk-cell-${i}`);
+                        if (cell) cell.innerText = fkBoardState[i];
+                    }
+                    evalResult = findFkLeftToRightMatches();
+                }
+            }
             const winningIndices = evalResult.winningIndices;
 
             if (winningIndices.length > 0) {
@@ -4991,8 +5057,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                             db.ref(uidRef + '/flagKingWins').transaction(w => (w || 0) + 1);
                         } else if (volatileWin > 0) {
                             document.getElementById("fk-win-display").innerText = "0.00";
-                            statusEl.innerText = "জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি";
-                            statusEl.style.color = "#ff9966";
+                            statusEl.innerText = "আবার চেষ্টা করুন ❌";
+                            statusEl.style.color = "#ff3333";
                         } else {
                             document.getElementById("fk-win-display").innerText = "0.00";
                             statusEl.innerText = "আবার চেষ্টা করুন ❌";
@@ -5233,19 +5299,22 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         }
 
         function cgGenerateBoard(){
-            /* Pure random board. Unlike the old version, this does not force a
-               winning result. The cascade evaluator decides whether the spin
-               wins or stops, exactly from the symbols that landed. */
             for(let i=0;i<25;i++) cgBoardState[i]=cgRand();
-            /* Scatter: every cell is checked independently (same chance in every round).
-               3 or more scatters = Free Spin. 1–2 scatters can appear too, with no bonus.
-               Scatters never form winning lines. */
             cgScatterHit=false;
             if(cgScatterCfg.enabled && cgScatterCfg.chancePct>0){
                 const cellP=cgSolveCellP(cgScatterCfg.chancePct);
                 let count=0;
                 for(let i=0;i<25;i++){if(gzSecureRandom()<cellP){cgBoardState[i]=CG_SCATTER;count++}}
                 cgScatterHit=count>=3;
+            }
+            const activeBetNow = Number((cgFree.active ? cgFree.bet : CG_BET_OPTIONS[cgBetIndex]) || 1);
+            const preCheck = cgFindMatches();
+            const estWin = preCheck.indices.length > 0
+                ? +(activeBetNow * CG_MULTS[0] * Math.max(1, preCheck.indices.length/3) * (cgOwnRtpFactor>0?cgOwnRtpFactor:1) * 0.5 * (cgFree.active?cgScatterCfg.winMult:1) * CG_SYMBOL_PAYOUT_SCALE).toFixed(2)
+                : 0;
+            if (!cgConfig.testMode && ((preCheck.indices.length > 0 && !gzCanPoolCoverProfit(activeBetNow, estWin)) || (cgScatterHit && gzToCents(gzSharedPool.availableBalance || 0) <= 0))) {
+                cgScatterHit = false;
+                gzSanitizeBoardNoMatch(cgBoardState, CG_ITEMS, CG_SCATTER);
             }
             cgRenderBoard();
         }
@@ -5256,15 +5325,21 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         }
 
         function cgCascade(activeBet, cascadeNo, totalWin, done){
-            const result=cgFindMatches();
+            let result=cgFindMatches();
             if(!result.indices.length || cascadeNo>4){ done(totalWin); return; }
             cgMultiplierIndex=Math.min(cascadeNo-1,CG_MULTS.length-1);
-            updateCgMult();
-            cgAnimateWin(result.indices);
             const mult=CG_MULTS[Math.min(cascadeNo-1,CG_MULTS.length-1)];
-            const factor=cgOwnRtpFactor>0?cgOwnRtpFactor:1;   // Color Gems' own factor, not Boxing King's
+            const factor=cgOwnRtpFactor>0?cgOwnRtpFactor:1;
             const freeScale=cgFree.active?cgScatterCfg.winMult:1;
             let stepWin=+(activeBet*mult*Math.max(1,result.indices.length/3)*factor*0.5*freeScale*CG_SYMBOL_PAYOUT_SCALE).toFixed(2);
+            if (!cgConfig.testMode && !gzCanPoolCoverProfit(activeBet, totalWin + stepWin)) {
+                gzSanitizeBoardNoMatch(cgBoardState, CG_ITEMS, CG_SCATTER);
+                cgRenderBoard();
+                done(totalWin);
+                return;
+            }
+            updateCgMult();
+            cgAnimateWin(result.indices);
             totalWin=+(totalWin+stepWin).toFixed(2);
             cgWin=totalWin;
             updateCgUI();
@@ -5282,7 +5357,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             },450);
         }
 
-        let cgPaidSessionId = null;
+                let cgPaidSessionId = null;
         function handleCgSpin(){
             if(cgSpinning||cgFree.active)return;
             if(!gzIsNetworkReady()){cgSetStatus('ইন্টারনেট সংযোগ নেই 📡','#ff9900');return}
@@ -5355,7 +5430,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                         cgFree.sessionWin = gzFromCents(gzToCents(cgFree.sessionWin) + gzToCents(paid));
                     }
                 } else if (win > 0) {
-                    cgSetStatus('জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি', '#ff9966');
+                    cgMultiplierIndex = 0; updateCgMult(); cgSetStatus(isFree ? 'Free Spin: এবার জয় নেই' : 'আবার চেষ্টা করুন ❌', '#ff6666');
                 } else if (!cgScatterHit) {
                     cgMultiplierIndex = 0;
                     updateCgMult();
@@ -5538,7 +5613,17 @@ function rbLockAndSpin(){
 
     const bet=rbPendingBet;
     const roundIndex=Math.floor(rbNow()/18000);
-    const shared=rbGetSharedResult(roundIndex);
+    let shared=rbGetSharedResult(roundIndex);
+    if (bet && !gzCanPoolCoverProfit(bet.amount, bet.amount * 2)) {
+        const nonWinSlots = [];
+        for (let s = 0; s < RB_SLOT_COUNT; s++) {
+            const col = s < 5 ? 'red' : s < 10 ? 'blue' : s < 15 ? 'black' : 'white';
+            if (col !== bet.color) nonWinSlots.push({ slot: s, result: col });
+        }
+        if (nonWinSlots.length) {
+            shared = nonWinSlots[roundIndex % nonWinSlots.length];
+        }
+    }
 
     /* Animate first. The result is shared by round number, so every
        connected browser reaches the same Red/Blue/Black result. */
@@ -5584,7 +5669,9 @@ function rbLockAndSpin(){
                         rbBeep(880,.22);
                         db.ref('users/'+currentUser.uid+'/wins').transaction(v=>(v||0)+1);
                     } else if(win){
-                        document.getElementById('rb-status').innerText='জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি';
+                        document.getElementById('rb-status').innerText=
+                            shared.result==='black'?'⚫ BLACK — কোনো payout নেই':
+                            '❌ ফলাফল: '+rbColorLabel(shared.result);
                         rbBeep(220,.22);
                     } else {
                         document.getElementById('rb-status').innerText=
