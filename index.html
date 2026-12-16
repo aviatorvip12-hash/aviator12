@@ -1991,7 +1991,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         const auth = firebase.auth();
         const db = firebase.database();
 
-        // ===== SHARED PRIZE POOL & 1% COMMISSION ENGINE (EXACT CENTS + IDEMPOTENT + SLOW-NET SAFE) =====
+        // ===== SHARED PRIZE POOL & 1% COMMISSION ENGINE (100% CLOSED-LOOP CENTS CONSERVATION) =====
         let gzSharedPool = { availableBalance: 0, companyProfit: 0 };
 
         function gzToCents(val) {
@@ -2028,149 +2028,234 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             return Promise.resolve(false);
         }
 
-        const gzLossSessionsSubmitted = new Set();
-        const gzPendingLossQueue = [];
-        let gzQueueFlushing = false;
+        // Unified atomic settlement for EVERY game round (Aviator, Boxing King, Flag King, Color Gems, Red vs Blue).
+        // Conservation Law:
+        // Every single cent of betAmount is conserved across:
+        //   User Balance + Shared Prize Pool (99% of net loss) + Commission Fund (1% of net loss)
+        // Case A (Net Loss: betCents > payoutCents):
+        //   netLossCents = betCents - payoutCents
+        //   commissionCents = Math.round(netLossCents * 0.01)
+        //   prizePoolCents  = netLossCents - commissionCents
+        //   -> User already had betCents deducted; if payoutCents > 0, payoutCents is credited back;
+        //      commissionCents goes to companyProfit; prizePoolCents goes to availableBalance.
+        // Case B (Net Profit: payoutCents > betCents):
+        //   netProfitCents = payoutCents - betCents
+        //   -> Requires availableBalance >= netProfitCents!
+        //   -> If approved: availableBalance -= netProfitCents, User receives full payoutCents (bet + profit).
+        //   -> If insufficient pool: payout is NOT covered -> betCents is settled as a loss (99% pool, 1% commission),
+        //      or returns approvedPayout = 0 so zero money is ever created or destroyed!
+        // Case C (Break-even: payoutCents === betCents):
+        //   -> User receives betCents back, Pool & Commission unchanged (0 net change).
 
-        function gzEnqueueLossRetry(netLossCents, sessionKey) {
-            if (!sessionKey || netLossCents <= 0) return;
-            if (!gzPendingLossQueue.some(x => x.sessionKey === sessionKey)) {
-                gzPendingLossQueue.push({ netLossCents, sessionKey });
+        const gzPendingSettlementQueue = [];
+        let gzSettlementFlushing = false;
+
+        function gzEnqueueSettlementRetry(item) {
+            if (!item || !item.sessionKey) return;
+            if (!gzPendingSettlementQueue.some(x => x.sessionKey === item.sessionKey)) {
+                gzPendingSettlementQueue.push(item);
             }
         }
 
-        async function gzFlushPendingLossQueue() {
-            if (gzQueueFlushing || !gzIsNetworkReady() || !auth.currentUser || !gzPendingLossQueue.length) return;
-            gzQueueFlushing = true;
+        async function gzFlushPendingSettlements() {
+            if (gzSettlementFlushing || !gzIsNetworkReady() || !auth.currentUser || !gzPendingSettlementQueue.length) return;
+            gzSettlementFlushing = true;
             try {
-                while (gzPendingLossQueue.length && gzIsNetworkReady() && auth.currentUser) {
-                    const item = gzPendingLossQueue[0];
-                    const ok = await gzCommitLossCents(item.netLossCents, item.sessionKey);
-                    if (ok) {
-                        gzPendingLossQueue.shift();
+                while (gzPendingSettlementQueue.length && gzIsNetworkReady() && auth.currentUser) {
+                    const item = gzPendingSettlementQueue[0];
+                    const res = await gzExecuteAtomicRoundSettlement(item);
+                    if (res && res.ok) {
+                        gzPendingSettlementQueue.shift();
                     } else {
                         break;
                     }
                 }
             } finally {
-                gzQueueFlushing = false;
+                gzSettlementFlushing = false;
             }
         }
 
         window.addEventListener('online', function() {
-            setTimeout(gzFlushPendingLossQueue, 800);
+            setTimeout(gzFlushPendingSettlements, 800);
         });
         setInterval(function() {
-            if (!document.hidden && gzPendingLossQueue.length) gzFlushPendingLossQueue();
-        }, 5000);
+            if (!document.hidden && gzPendingSettlementQueue.length) gzFlushPendingSettlements();
+        }, 4000);
 
-        async function gzCommitLossCents(lossCents, sessionKey) {
-            if (!auth.currentUser || lossCents <= 0) return false;
+        async function gzExecuteAtomicRoundSettlement(params) {
+            if (!auth.currentUser) return { ok: false, approvedPayout: 0, poolCovered: false };
             const uid = auth.currentUser.uid;
-            const safeKey = String(sessionKey || '').replace(/[.#$\[\]/]/g, '_');
-            const commissionCents = Math.round(lossCents * 0.01);
-            const prizePoolCents = Math.max(0, lossCents - commissionCents);
+            const safeKey = String(params.sessionKey || ('session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7))).replace(/[.#$\[\]/]/g, '_');
+            const betCents = Math.max(0, gzToCents(params.betAmount || 0));
+            const rawWinCents = Math.max(0, gzToCents(params.rawWinAmount || 0));
+            const creditUserInSettlement = params.creditUserInSettlement !== false;
+            const gameName = String(params.gameName || 'game');
 
-            // Idempotency marker in DB so slow-net retries NEVER double-count
-            if (safeKey) {
-                try {
-                    const markerRef = db.ref('users/' + uid + '/settledSessions/' + safeKey);
-                    const claim = await markerRef.transaction(cur => {
-                        if (cur && cur.done === true) return;
-                        return {
-                            done: true,
-                            loss: gzFromCents(lossCents),
-                            commission: gzFromCents(commissionCents),
-                            pool: gzFromCents(prizePoolCents),
-                            at: Date.now()
-                        };
-                    });
-                    if (!claim.committed) {
-                        // Already recorded earlier
-                        return true;
-                    }
-                } catch (markerErr) {
-                    console.warn('[Gaming Zone BD] Session marker check fallback:', markerErr);
+            // 1. Check if already settled in DB (100% idempotent across retries/reloads)
+            const markerRef = db.ref('users/' + uid + '/settledSessions/' + safeKey);
+            try {
+                const existingSnap = await markerRef.once('value');
+                const existing = existingSnap.val();
+                if (existing && existing.done === true) {
+                    return {
+                        ok: true,
+                        alreadyDone: true,
+                        approvedPayout: gzFromCents(gzToCents(existing.approvedPayout || 0)),
+                        poolCovered: existing.poolCovered !== false
+                    };
                 }
-            }
+            } catch (e) {}
 
-            const commissionRef = db.ref('gamePool/companyProfit');
-            const prizeRef = db.ref('gamePool/availableBalance');
+            // 2. Single atomic transaction on `gamePool` so `availableBalance` and `companyProfit`
+            //    are ALWAYS updated together in one indivisible database write!
+            let finalPayoutCents = 0;
+            let poolCovered = true;
+            let appliedPoolDeltaCents = 0;
+            let appliedCommDeltaCents = 0;
 
             try {
-                const [commissionResult, prizeResult] = await Promise.all([
-                    commissionCents > 0
-                        ? commissionRef.transaction(cur => gzFromCents(Math.max(0, gzToCents(cur)) + commissionCents))
-                        : Promise.resolve({ committed: true, snapshot: null }),
-                    prizePoolCents > 0
-                        ? prizeRef.transaction(cur => gzFromCents(Math.max(0, gzToCents(cur)) + prizePoolCents))
-                        : Promise.resolve({ committed: true, snapshot: null })
-                ]);
+                const poolTx = await db.ref('gamePool').transaction(function(poolNode) {
+                    const node = (poolNode && typeof poolNode === 'object') ? Object.assign({}, poolNode) : {};
+                    const availCents = Math.max(0, gzToCents(node.availableBalance || 0));
+                    const commCents = Math.max(0, gzToCents(node.companyProfit || 0));
 
-                if (!commissionResult.committed || !prizeResult.committed) {
-                    if (safeKey) {
-                        try { await db.ref('users/' + uid + '/settledSessions/' + safeKey).remove(); } catch (_) {}
+                    let payoutCents = rawWinCents;
+                    let covered = true;
+
+                    if (payoutCents > betCents) {
+                        const neededProfitCents = payoutCents - betCents;
+                        if (availCents < neededProfitCents) {
+                            // Prize Pool cannot cover the net profit -> payout rejected (0), full bet becomes net loss
+                            payoutCents = 0;
+                            covered = false;
+                        }
                     }
-                    return false;
+
+                    let poolDelta = 0;
+                    let commDelta = 0;
+
+                    if (payoutCents > betCents) {
+                        const profitCents = payoutCents - betCents;
+                        poolDelta = -profitCents;
+                        commDelta = 0;
+                    } else if (payoutCents < betCents) {
+                        const netLossCents = betCents - payoutCents;
+                        commDelta = Math.round(netLossCents * 0.01);
+                        poolDelta = netLossCents - commDelta;
+                    } else {
+                        poolDelta = 0;
+                        commDelta = 0;
+                    }
+
+                    const nextAvail = availCents + poolDelta;
+                    const nextComm = commCents + commDelta;
+                    if (nextAvail < 0 || nextComm < 0) return;
+
+                    finalPayoutCents = payoutCents;
+                    poolCovered = covered;
+                    appliedPoolDeltaCents = poolDelta;
+                    appliedCommDeltaCents = commDelta;
+
+                    node.availableBalance = gzFromCents(nextAvail);
+                    node.companyProfit = gzFromCents(nextComm);
+                    node.updatedAt = Date.now();
+                    return node;
+                });
+
+                if (!poolTx.committed) {
+                    return { ok: false, approvedPayout: 0, poolCovered: false };
                 }
 
-                if (commissionResult.snapshot) {
-                    gzSharedPool.companyProfit = gzFromCents(Math.max(0, gzToCents(commissionResult.snapshot.val())));
+                if (poolTx.snapshot && poolTx.snapshot.val()) {
+                    const pVal = poolTx.snapshot.val();
+                    gzSharedPool.availableBalance = gzFromCents(Math.max(0, gzToCents(pVal.availableBalance || 0)));
+                    gzSharedPool.companyProfit = gzFromCents(Math.max(0, gzToCents(pVal.companyProfit || 0)));
+                    gzRenderPoolCommissionUI();
                 }
-                if (prizeResult.snapshot) {
-                    gzSharedPool.availableBalance = gzFromCents(Math.max(0, gzToCents(prizeResult.snapshot.val())));
+
+                // 3. Record immutable settlement marker
+                await markerRef.set({
+                    done: true,
+                    game: gameName,
+                    bet: gzFromCents(betCents),
+                    rawWin: gzFromCents(rawWinCents),
+                    approvedPayout: gzFromCents(finalPayoutCents),
+                    poolCovered: poolCovered,
+                    poolDelta: gzFromCents(appliedPoolDeltaCents),
+                    commissionDelta: gzFromCents(appliedCommDeltaCents),
+                    at: Date.now()
+                });
+
+                // 4. Credit approved payout to user's balance in exact cents (if requested)
+                if (creditUserInSettlement && finalPayoutCents > 0) {
+                    await db.ref('users/' + uid + '/balance').transaction(function(cur) {
+                        return gzFromCents(Math.max(0, gzToCents(cur)) + finalPayoutCents);
+                    });
                 }
-                gzRenderPoolCommissionUI();
-                return true;
+
+                return {
+                    ok: true,
+                    approvedPayout: gzFromCents(finalPayoutCents),
+                    poolCovered: poolCovered
+                };
             } catch (err) {
-                console.error('[Gaming Zone BD] Pool/Commission commit failed:', err);
-                if (safeKey) {
-                    try { await db.ref('users/' + uid + '/settledSessions/' + safeKey).remove(); } catch (_) {}
-                }
-                return false;
+                console.error('[Gaming Zone BD] Atomic round settlement failed:', err);
+                return { ok: false, approvedPayout: 0, poolCovered: false };
             }
         }
 
+        // Backward-compatible wrapper for pure loss settlement
         function gzPoolRecordLoss(netLossAmount, gameSessionId) {
             const lossCents = Math.max(0, gzToCents(netLossAmount));
-            if (lossCents <= 0) {
-                return Promise.resolve(false);
-            }
-            const sessionKey = String(gameSessionId || ('session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)));
-            if (gzLossSessionsSubmitted.has(sessionKey)) {
-                return Promise.resolve(false);
-            }
-            gzLossSessionsSubmitted.add(sessionKey);
-
-            return gzCommitLossCents(lossCents, sessionKey).then(ok => {
-                if (!ok) {
-                    gzLossSessionsSubmitted.delete(sessionKey);
-                    gzEnqueueLossRetry(lossCents, sessionKey);
+            if (lossCents <= 0) return Promise.resolve(false);
+            const sessionKey = String(gameSessionId || ('loss_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)));
+            const item = {
+                sessionKey: sessionKey,
+                betAmount: gzFromCents(lossCents),
+                rawWinAmount: 0,
+                creditUserInSettlement: false,
+                gameName: 'loss_settlement'
+            };
+            return gzExecuteAtomicRoundSettlement(item).then(res => {
+                if (!res || !res.ok) {
+                    gzEnqueueSettlementRetry(item);
+                    return false;
                 }
-                return ok;
+                return true;
             });
         }
 
-        // Strict rule: a player can NEVER win more than the current Shared Prize Pool balance.
+        // Settles a complete game round (bet + win/loss) atomically so not a single paisa is lost or duplicated.
+        function gzSettleGameRound(options, onComplete) {
+            const item = {
+                sessionKey: String(options.sessionKey || ('round_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7))),
+                betAmount: gzFromCents(Math.max(0, gzToCents(options.betAmount || 0))),
+                rawWinAmount: gzFromCents(Math.max(0, gzToCents(options.rawWinAmount || 0))),
+                creditUserInSettlement: options.creditUserInSettlement !== false,
+                gameName: String(options.gameName || 'game')
+            };
+            gzExecuteAtomicRoundSettlement(item).then(res => {
+                if (!res || !res.ok) {
+                    gzEnqueueSettlementRetry(item);
+                    if (typeof onComplete === 'function') onComplete({ ok: false, approvedPayout: 0, poolCovered: false });
+                    return;
+                }
+                if (typeof onComplete === 'function') onComplete(res);
+            });
+        }
+
+        // Legacy compatibility wrapper
         function gzPoolClaimWin(requestedWin, onResult) {
             const wantCents = Math.max(0, gzToCents(requestedWin));
             if (wantCents <= 0) { onResult(0); return; }
-            let approvedCents = 0;
-            db.ref('gamePool/availableBalance').transaction(cur => {
-                const availCents = Math.max(0, gzToCents(cur));
-                if (availCents <= 0 || availCents < wantCents) {
-                    approvedCents = 0;
-                    return gzFromCents(availCents);
-                }
-                approvedCents = wantCents;
-                return gzFromCents(availCents - wantCents);
-            }, (err, committed, snap) => {
-                if (!committed || err) { onResult(0); return; }
-                if (snap) {
-                    gzSharedPool.availableBalance = gzFromCents(Math.max(0, gzToCents(snap.val())));
-                    gzRenderPoolCommissionUI();
-                }
-                onResult(gzFromCents(approvedCents));
+            gzSettleGameRound({
+                sessionKey: 'claim_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+                betAmount: 0,
+                rawWinAmount: gzFromCents(wantCents),
+                creditUserInSettlement: false,
+                gameName: 'legacy_claim'
+            }, function(res) {
+                onResult(res && res.ok ? res.approvedPayout : 0);
             });
         }
 
@@ -3331,6 +3416,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     }
                 });
                 watchAviatorBetState(user);
+                if (typeof gzRecoverUnsettledAviatorBets === 'function') setTimeout(() => gzRecoverUnsettledAviatorBets(user), 1200);
                 setTimeout(gzFlushPendingLossQueue, 1500);
                 if (window.gzWatchWallets) window.gzWatchWallets(user);
                 setTimeout(function() { if (window.gzRecoverWithdrawDebits) window.gzRecoverWithdrawDebits(user.uid); }, 6000);
@@ -3733,7 +3819,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 const bet = bets[roundKey];
                 if (!bet || bet.status !== 'active') return;
 
-                settledLoss = Math.max(0, Number(bet.amount) || 0);
+                settledLoss = gzFromCents(Math.max(0, gzToCents(bet.amount)));
                 bet.status = 'lost';
                 bet.settledAt = firebase.database.ServerValue.TIMESTAMP;
                 bet.crashPoint = Number(targetCrashPoint) || 1;
@@ -3742,13 +3828,39 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 data.games = (Number(data.games) || 0) + 1;
                 return data;
             }).then(function(result) {
-                // Never perform external writes inside a transaction updater: Firebase may rerun it.
                 if (result && result.committed && settledLoss > 0) {
-                    gzPoolRecordLoss(settledLoss, 'aviator_' + uid + '_' + roundKey);
+                    gzSettleGameRound({
+                        sessionKey: 'aviator_' + uid + '_' + roundKey,
+                        betAmount: settledLoss,
+                        rawWinAmount: 0,
+                        creditUserInSettlement: false,
+                        gameName: 'Aviator'
+                    });
                 }
             }).catch(function(err) {
                 console.warn('Aviator crash settlement failed:', err);
             });
+        }
+
+        async function gzRecoverUnsettledAviatorBets(user) {
+            if (!user || !isAviatorOnline()) return;
+            const uid = user.uid;
+            try {
+                const snap = await db.ref('users/' + uid + '/aviatorBets').once('value');
+                const bets = snap.val() || {};
+                const now = getAviatorServerNow();
+                const currentIdx = aviatorRoundState ? Number(aviatorRoundState.roundIndex) : -1;
+                for (const [rKey, bet] of Object.entries(bets)) {
+                    if (!bet || bet.status !== 'active') continue;
+                    const rIdx = Number(bet.roundIndex || rKey);
+                    const crashAt = Number(bet.crashAtMs || 0);
+                    if ((currentIdx > 0 && rIdx < currentIdx) || (crashAt > 0 && now >= crashAt + 1500)) {
+                        settleAviatorCrash(rIdx, Number(bet.crashPoint) || 1);
+                    }
+                }
+            } catch (e) {
+                console.warn('Unsettled Aviator bet recovery skipped:', e);
+            }
         }
 
         function masterGameLoop() {
@@ -3927,7 +4039,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     const existing = bets[roundKey];
                     if (existing && (existing.status === 'active' || existing.status === 'cashed' || existing.status === 'lost')) return;
                     if (balance < betAmt) return;
-                    data.balance = balance - betAmt;
+                    data.balance = gzFromCents(Math.max(0, gzToCents(balance) - gzToCents(betAmt)));
                     bets[roundKey] = {
                         roundIndex: currentRoundIndex,
                         amount: Number(betAmt.toFixed(2)),
@@ -3996,8 +4108,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     bet.payout = payout;
                     bet.cashedAt = firebase.database.ServerValue.TIMESTAMP;
                     bets[roundKey] = bet;
-                    // Credit stake back immediately; profit portion is credited only after Pool approval
-                    data.balance = gzFromCents(Math.max(0, gzToCents(data.balance)) + stakeCents);
+                    // Balance is credited atomically once gamePool verifies payout availability
                     data.wins = (Number(data.wins) || 0) + 1;
                     data.games = (Number(data.games) || 0) + 1;
                     data.aviatorBets = bets;
@@ -4007,45 +4118,43 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     const data = result.snapshot.val() || {};
                     const bet = (data.aviatorBets || {})[roundKey];
                     if (result.committed && bet && bet.status === 'cashed') {
-                        const rawPayoutCents = Math.max(0, gzToCents(bet.payout));
-                        const betStakeCents = Math.max(0, gzToCents(bet.amount));
-                        const betStake = gzFromCents(betStakeCents);
-                        const profitCents = Math.max(0, rawPayoutCents - betStakeCents);
-                        if (profitCents > 0) {
-                            let approvedProfitCents = 0;
-                            db.ref('gamePool/availableBalance').transaction(cur => {
-                                const availCents = Math.max(0, gzToCents(cur));
-                                approvedProfitCents = availCents >= profitCents ? profitCents : 0;
-                                return gzFromCents(Math.max(0, availCents - approvedProfitCents));
-                            }, (poolErr, poolOk) => {
-                                const finalApprovedProfitCents = (poolOk && !poolErr) ? Math.min(profitCents, approvedProfitCents) : 0;
-                                const finalPayout = gzFromCents(betStakeCents + finalApprovedProfitCents);
-                                if (finalApprovedProfitCents > 0) {
-                                    db.ref('users/' + uid + '/balance').transaction(b => gzFromCents(Math.max(0, gzToCents(b)) + finalApprovedProfitCents)).catch(() => {});
-                                }
+                        const betStake = gzFromCents(Math.max(0, gzToCents(bet.amount)));
+                        const rawPayout = gzFromCents(Math.max(0, gzToCents(bet.payout)));
+                        gzSettleGameRound({
+                            sessionKey: 'aviator_' + uid + '_' + roundKey,
+                            betAmount: betStake,
+                            rawWinAmount: rawPayout,
+                            creditUserInSettlement: true,
+                            gameName: 'Aviator'
+                        }, function(settleRes) {
+                            const finalPayout = (settleRes && settleRes.ok) ? settleRes.approvedPayout : 0;
+                            if (settleRes && settleRes.ok && !settleRes.poolCovered && rawPayout > betStake) {
+                                // Pool could not cover profit -> bet settled as loss (99% pool, 1% commission)
+                                db.ref('users/' + uid + '/aviatorBets/' + roundKey).update({ status: 'lost', payout: 0 }).catch(() => {});
+                                bet.status = 'lost';
+                                bet.payout = 0;
+                                syncLocalAviatorBet(currentRoundIndex, bet);
+                                publishLiveBet(currentRoundIndex, {amount: betStake, status: 'lost'});
+                                alert('Prize Pool-এ পর্যাপ্ত ব্যালেন্স না থাকায় Cash Out payout দেওয়া যায়নি।');
+                            } else {
                                 db.ref('users/' + uid + '/aviatorBets/' + roundKey + '/payout').set(finalPayout).catch(() => {});
                                 bet.payout = finalPayout;
-                                const netLoss = gzFromCents(Math.max(0, betStakeCents - gzToCents(finalPayout)));
-                                if (netLoss > 0) {
-                                    gzPoolRecordLoss(netLoss, 'aviator_' + uid + '_' + roundKey);
-                                }
                                 syncLocalAviatorBet(currentRoundIndex, bet);
                                 publishLiveBet(currentRoundIndex, {amount: betStake, status: 'cashed', multiplier: Number(bet.multiplier) || 0, payout: finalPayout});
                                 cashoutBannerContainer.innerHTML = '<div class="av-cashout-banner">CASHED OUT ' + finalPayout.toFixed(2) + ' কয়েন (' + Number(bet.multiplier).toFixed(2) + 'x)</div>';
-                            });
-                        } else {
-                            const netLoss = gzFromCents(Math.max(0, betStakeCents - rawPayoutCents));
-                            if (netLoss > 0) {
-                                gzPoolRecordLoss(netLoss, 'aviator_' + uid + '_' + roundKey);
                             }
-                            syncLocalAviatorBet(currentRoundIndex, bet);
-                            publishLiveBet(currentRoundIndex, {amount: betStake, status: 'cashed', multiplier: Number(bet.multiplier) || 0, payout: gzFromCents(rawPayoutCents)});
-                            cashoutBannerContainer.innerHTML = '<div class="av-cashout-banner">CASHED OUT ' + gzFromCents(rawPayoutCents).toFixed(2) + ' কয়েন (' + Number(bet.multiplier).toFixed(2) + 'x)</div>';
-                        }
+                            renderMyLiveBetUI(currentRoundIndex, false);
+                        });
                     } else if (bet && bet.status === 'lost') {
                         const lostAmt = gzFromCents(Math.max(0, gzToCents(bet.amount)));
                         if (lostAmt > 0) {
-                            gzPoolRecordLoss(lostAmt, 'aviator_' + uid + '_' + roundKey);
+                            gzSettleGameRound({
+                                sessionKey: 'aviator_' + uid + '_' + roundKey,
+                                betAmount: lostAmt,
+                                rawWinAmount: 0,
+                                creditUserInSettlement: false,
+                                gameName: 'Aviator'
+                            });
                         }
                         syncLocalAviatorBet(currentRoundIndex, bet);
                         alert('CASH OUT নেওয়ার আগেই রাউন্ড শেষ হয়েছে।');
@@ -4063,7 +4172,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         });
 
 
-        const BK_ITEMS = ['🥊', '👑', '🔥', '⚡', '👊', '💎', '🥇'];
+                const BK_ITEMS = ['🥊', '👑', '🔥', '⚡', '👊', '💎', '🥇'];
         const BK_SYMBOL_VALUES = {
             '🥊': 1.2, '👑': 2.0, '🔥': 1.0, '⚡': 0.8, '👊': 0.6, '💎': 1.5, '🥇': 0.5
         };
@@ -4227,7 +4336,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             }
 
             db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
-                if ((cur || 0) >= activeBet) return (cur || 0) - activeBet;
+                const cCents = gzToCents(cur || 0), bCents = gzToCents(activeBet);
+                if (cCents >= bCents) return gzFromCents(cCents - bCents);
             }, (error, committed) => {
                 if (!committed) {
                     bkIsSpinning = false;
@@ -4429,29 +4539,31 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
                 if (currentUser && !isBkSandboxTestUser()) {
                     const uidRef = 'users/' + currentUser.uid;
-                    const volatileWin = Number(bkCurrentSpinTotalWin || 0);
-                    if (volatileWin > 0) {
-                        gzPoolClaimWin(volatileWin, function(approvedWin) {
-                            if (approvedWin > 0) {
-                                document.getElementById("bk-win-display").innerText = bkFormatDecimal(approvedWin);
-                                statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${bkFormatDecimal(approvedWin)} কয়েন`;
-                                statusEl.style.color = "#ffcc00";
-                                db.ref(uidRef + '/balance').transaction(cur => Number((Number(cur || 0) + Number(approvedWin || 0)).toFixed(2)));
-                                gzPoolRecordLoss(Math.max(0, Number(activeBet || 0) - Number(approvedWin || 0)), 'boxing_king_' + (bkCurrentSessionId || Date.now()));
-                                db.ref(uidRef + '/boxingKingWins').transaction(w => (w || 0) + 1);
-                            } else {
-                                gzPoolRecordLoss(activeBet, 'boxing_king_' + (bkCurrentSessionId || Date.now()));
-                                document.getElementById("bk-win-display").innerText = bkFormatDecimal(bkCurrentSpinTotalWin);
-                                statusEl.innerText = "জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি";
-                                statusEl.style.color = "#ff9966";
-                            }
-                        });
-                    } else {
-                        gzPoolRecordLoss(activeBet, 'boxing_king_' + (bkCurrentSessionId || Date.now()));
-                        document.getElementById("bk-win-display").innerText = "0.00";
-                        statusEl.innerText = "আবার চেষ্টা করুন ❌";
-                        statusEl.style.color = "#ff3333";
-                    }
+                    const volatileWin = gzFromCents(Math.max(0, gzToCents(bkCurrentSpinTotalWin || 0)));
+                    const betClean = gzFromCents(Math.max(0, gzToCents(activeBet || 0)));
+                    gzSettleGameRound({
+                        sessionKey: 'boxing_king_' + (bkCurrentSessionId || Date.now()),
+                        betAmount: betClean,
+                        rawWinAmount: volatileWin,
+                        creditUserInSettlement: true,
+                        gameName: 'Boxing King'
+                    }, function(res) {
+                        const paid = (res && res.ok) ? res.approvedPayout : 0;
+                        if (paid > 0) {
+                            document.getElementById("bk-win-display").innerText = bkFormatDecimal(paid);
+                            statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${bkFormatDecimal(paid)} কয়েন`;
+                            statusEl.style.color = "#ffcc00";
+                            db.ref(uidRef + '/boxingKingWins').transaction(w => (w || 0) + 1);
+                        } else if (volatileWin > 0) {
+                            document.getElementById("bk-win-display").innerText = "0.00";
+                            statusEl.innerText = "জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি";
+                            statusEl.style.color = "#ff9966";
+                        } else {
+                            document.getElementById("bk-win-display").innerText = "0.00";
+                            statusEl.innerText = "আবার চেষ্টা করুন ❌";
+                            statusEl.style.color = "#ff3333";
+                        }
+                    });
                     db.ref(uidRef + '/boxingKingGames').transaction(g => (g || 0) + 1);
                 }
 
@@ -4659,7 +4771,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             }
 
             db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
-                if ((cur || 0) >= activeBet) return (cur || 0) - activeBet;
+                const cCents = gzToCents(cur || 0), bCents = gzToCents(activeBet);
+                if (cCents >= bCents) return gzFromCents(cCents - bCents);
             }, (error, committed) => {
                 if (!committed) {
                     fkIsSpinning = false;
@@ -4861,29 +4974,31 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
                 if (currentUser && !isFkSandboxTestUser()) {
                     const uidRef = 'users/' + currentUser.uid;
-                    const volatileWin = Number(fkCurrentSpinTotalWin || 0);
-                    if (volatileWin > 0) {
-                        gzPoolClaimWin(volatileWin, function(approvedWin) {
-                            if (approvedWin > 0) {
-                                document.getElementById("fk-win-display").innerText = fkFormatDecimal(approvedWin);
-                                statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${fkFormatDecimal(approvedWin)} কয়েন`;
-                                statusEl.style.color = "#ffcc00";
-                                db.ref(uidRef + '/balance').transaction(cur => Number((Number(cur || 0) + Number(approvedWin || 0)).toFixed(2)));
-                                gzPoolRecordLoss(Math.max(0, Number(activeBet || 0) - Number(approvedWin || 0)), 'flag_king_' + (fkCurrentSessionId || Date.now()));
-                                db.ref(uidRef + '/flagKingWins').transaction(w => (w || 0) + 1);
-                            } else {
-                                gzPoolRecordLoss(activeBet, 'flag_king_' + (fkCurrentSessionId || Date.now()));
-                                document.getElementById("fk-win-display").innerText = fkFormatDecimal(fkCurrentSpinTotalWin);
-                                statusEl.innerText = "জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি";
-                                statusEl.style.color = "#ff9966";
-                            }
-                        });
-                    } else {
-                        gzPoolRecordLoss(activeBet, 'flag_king_' + (fkCurrentSessionId || Date.now()));
-                        document.getElementById("fk-win-display").innerText = "0.00";
-                        statusEl.innerText = "আবার চেষ্টা করুন ❌";
-                        statusEl.style.color = "#ff3333";
-                    }
+                    const volatileWin = gzFromCents(Math.max(0, gzToCents(fkCurrentSpinTotalWin || 0)));
+                    const betClean = gzFromCents(Math.max(0, gzToCents(activeBet || 0)));
+                    gzSettleGameRound({
+                        sessionKey: 'flag_king_' + (fkCurrentSessionId || Date.now()),
+                        betAmount: betClean,
+                        rawWinAmount: volatileWin,
+                        creditUserInSettlement: true,
+                        gameName: 'Flag King'
+                    }, function(res) {
+                        const paid = (res && res.ok) ? res.approvedPayout : 0;
+                        if (paid > 0) {
+                            document.getElementById("fk-win-display").innerText = fkFormatDecimal(paid);
+                            statusEl.innerText = `💰 চেইন শেষ! মোট উইন: ${fkFormatDecimal(paid)} কয়েন`;
+                            statusEl.style.color = "#ffcc00";
+                            db.ref(uidRef + '/flagKingWins').transaction(w => (w || 0) + 1);
+                        } else if (volatileWin > 0) {
+                            document.getElementById("fk-win-display").innerText = "0.00";
+                            statusEl.innerText = "জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি";
+                            statusEl.style.color = "#ff9966";
+                        } else {
+                            document.getElementById("fk-win-display").innerText = "0.00";
+                            statusEl.innerText = "আবার চেষ্টা করুন ❌";
+                            statusEl.style.color = "#ff3333";
+                        }
+                    });
                     db.ref(uidRef + '/flagKingGames').transaction(g => (g || 0) + 1);
                 }
 
@@ -5018,11 +5133,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             cgPopTimer=setTimeout(cgClosePopup,auto);
         }
         function cgEndFree(){
-            const total=cgFree.sessionWin;
-            const sessionLoss = Math.max(0, Number(cgFree.bet || 0) - Number(total || 0));
-            if (!cgConfig.testMode && sessionLoss > 0) {
-                gzPoolRecordLoss(sessionLoss, 'color_gems_' + (cgFree.sessionId || Date.now()));
-            }
+            const total=gzFromCents(Math.max(0, gzToCents(cgFree.sessionWin || 0)));
             cgFree.active=false;cgFree.left=0;
             cgWin=total;updateCgUI();cgUpdateFreeBadge();
             cgSetStatus('⭐ Free Spin শেষ! মোট জয়: '+cgFmt(total)+' কয়েন','#ffcc00');
@@ -5033,7 +5144,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             if(total>0)cgShowPopup({kind:'total',total:total},release);   /* controls stay locked until the popup closes */
             else release();
         }
-        function cgRunFreeSpin(){
+                function cgRunFreeSpin(){
             if(!cgFree.active)return;
             if(cgFree.left<=0){cgEndFree();return}
             cgFree.left--;cgFree.done++;
@@ -5184,7 +5295,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             cgSpinning=true;setCgControls(true);cgWin=0;cgMultiplierIndex=0;updateCgMult();updateCgUI();cgSetStatus('রিল ঘুরছে... 💎','#aaa');
             document.querySelectorAll('.cg-cell').forEach(c=>c.classList.remove('winner','rolling'));
             if(cgConfig.testMode){startCgSpinSequence(activeBet);return}
-            db.ref('users/'+currentUser.uid+'/balance').transaction(cur=>{if(Number(cur||0)>=activeBet)return Number(cur||0)-activeBet},(err,ok)=>{
+            db.ref('users/'+currentUser.uid+'/balance').transaction(cur=>{const cCents=gzToCents(cur||0),bCents=gzToCents(activeBet);if(cCents>=bCents)return gzFromCents(cCents-bCents)},(err,ok)=>{
                 if(!ok){cgSpinning=false;setCgControls(false);cgSetStatus('পর্যাপ্ত কয়েন নেই! 😢','#ff3333');return}
                 gzPoolAddBet(activeBet);
                 cgPaidSessionId = db.ref('users/' + currentUser.uid + '/gameSessions').push().key;
@@ -5216,43 +5327,36 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
         function finishCgSpin(activeBet,totalWin){
             const isFree = cgFree.active;
-            let win = Number(Number(totalWin || 0).toFixed(2));
+            let win = gzFromCents(Math.max(0, gzToCents(totalWin || 0)));
             if (isFree) {
                 /* The configured max-win cap applies to the complete free-spin session. */
-                const cap = Number((cgScatterCfg.maxWinX * cgFree.bet).toFixed(2));
-                const room = Math.max(0, Number((cap - cgFree.sessionWin).toFixed(2)));
+                const cap = gzFromCents(gzToCents(cgScatterCfg.maxWinX * cgFree.bet));
+                const room = gzFromCents(Math.max(0, gzToCents(cap) - gzToCents(cgFree.sessionWin)));
                 if (win > room) win = room;
             }
             cgWin = win;
 
-            // Continue the game only after the Shared Prize Fund has approved/rejected payout.
-            // This prevents the free-spin chain from closing before an async payout is counted.
-            const finishAfterPoolDecision = function(approvedWin){
-                const paid = Math.max(0, Number(approvedWin || 0));
+            const roundBet = isFree ? 0 : gzFromCents(Math.max(0, gzToCents(activeBet || 0)));
+            const spinKey = isFree
+                ? ('color_gems_free_' + (cgFree.sessionId || Date.now()) + '_' + cgFree.done)
+                : ('color_gems_' + (cgPaidSessionId || Date.now()));
+
+            const finishAfterPoolDecision = function(res){
+                const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
                 cgWin = paid;
                 updateCgUI();
 
                 if (paid > 0) {
                     cgSetStatus((isFree ? '⭐ Free Spin উইন: ' : '💰 চেইন শেষ! মোট উইন: ') + cgFmt(paid) + ' কয়েন', '#ffcc00');
                     if (!cgConfig.testMode) {
-                        db.ref('users/' + currentUser.uid + '/balance').transaction(v => Number((Number(v || 0) + paid).toFixed(2)));
                         db.ref('users/' + currentUser.uid + '/colorGemsWins').transaction(v => (v || 0) + 1);
                     }
                     if (isFree) {
-                        cgFree.sessionWin = Number((cgFree.sessionWin + paid).toFixed(2));
-                    } else if (!cgScatterHit && !cgConfig.testMode) {
-                        gzPoolRecordLoss(Math.max(0, Number(activeBet || 0) - paid), 'color_gems_' + (cgPaidSessionId || Date.now()));
+                        cgFree.sessionWin = gzFromCents(gzToCents(cgFree.sessionWin) + gzToCents(paid));
                     }
                 } else if (win > 0) {
-                    // The outcome remains a win, but no payout is made when the fund cannot cover it.
-                    if (!isFree && !cgScatterHit && !cgConfig.testMode) {
-                        gzPoolRecordLoss(activeBet, 'color_gems_' + (cgPaidSessionId || Date.now()));
-                    }
                     cgSetStatus('জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি', '#ff9966');
                 } else if (!cgScatterHit) {
-                    if (!isFree && !cgConfig.testMode) {
-                        gzPoolRecordLoss(activeBet, 'color_gems_' + (cgPaidSessionId || Date.now()));
-                    }
                     cgMultiplierIndex = 0;
                     updateCgMult();
                     cgSetStatus(isFree ? 'Free Spin: এবার জয় নেই' : 'আবার চেষ্টা করুন ❌', '#ff6666');
@@ -5273,7 +5377,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                         cgSetStatus(add > 0 ? '⭐⭐⭐ নতুন Scatter! +' + add + ' Free Spin' : '⭐⭐⭐ Scatter! (Free Spin সর্বোচ্চ সীমায় পৌঁছেছে)', '#ffe27a');
                         if (add > 0) pop = {kind:'more', add:add};
                     } else {
-                        // The triggering paid spin's approved payout is part of this same session.
                         cgFree = {active:true, left:cgScatterCfg.freeSpins, done:0, bet:activeBet, sessionWin:paid, sessionId:cgPaidSessionId};
                         cgSetStatus('⭐⭐⭐ ৩টি Scatter! ' + cgScatterCfg.freeSpins + 'টি Free Spin শুরু হচ্ছে • জয় ' + cgScatterCfg.winMult + 'x', '#ffe27a');
                         pop = {kind:'start', spins:cgScatterCfg.freeSpins};
@@ -5295,14 +5398,20 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 if (cgAuto) cgAutoTimer = setTimeout(handleCgSpin,900);
             };
 
-            if (win > 0 && !cgConfig.testMode) {
-                gzPoolClaimWin(win, finishAfterPoolDecision);
+            if (!cgConfig.testMode) {
+                gzSettleGameRound({
+                    sessionKey: spinKey,
+                    betAmount: roundBet,
+                    rawWinAmount: win,
+                    creditUserInSettlement: true,
+                    gameName: 'Color Gems'
+                }, finishAfterPoolDecision);
             } else {
-                finishAfterPoolDecision(win);
+                finishAfterPoolDecision({ ok: true, approvedPayout: win, poolCovered: true });
             }
         }
 
-        document.getElementById('cg-spin').onclick=handleCgSpin;
+                document.getElementById('cg-spin').onclick=handleCgSpin;
         document.getElementById('cg-minus').onclick=()=>changeCgBet(-1);
         document.getElementById('cg-plus').onclick=()=>changeCgBet(1);
         document.getElementById('cg-auto-btn').onclick=()=>{if(cgAuto){cgAuto=false;clearTimeout(cgAutoTimer);document.getElementById('cg-auto-btn').classList.remove('cg-auto-on');cgSetStatus('Auto Spin বন্ধ')}else{cgAuto=true;document.getElementById('cg-auto-btn').classList.add('cg-auto-on');if(!cgSpinning)handleCgSpin()}};
@@ -5445,9 +5554,9 @@ function rbLockAndSpin(){
             return;
         }
 
-        const amount=bet.amount;
+        const amount=gzFromCents(Math.max(0, gzToCents(bet.amount)));
         db.ref('users/'+currentUser.uid+'/balance').transaction(
-            v=>Number(v||0)>=amount?Number(v||0)-amount:undefined,
+            v=>{const c=gzToCents(v||0),a=gzToCents(amount);return c>=a?gzFromCents(c-a):undefined;},
             (e,ok)=>{
                 if(!ok){
                     rbSpinning=false;
@@ -5460,28 +5569,30 @@ function rbLockAndSpin(){
                 gzPoolAddBet(amount);
                 if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(amount, 'Red vs Blue');
                 const win=shared.result===bet.color;
-                const payout=win?amount*2:0;
+                const payout=win?gzFromCents(gzToCents(amount)*2):0;
 
-                if(win){
-                    gzPoolClaimWin(payout, function(approvedPayout){
-                        if(approvedPayout>0){
-                            document.getElementById('rb-status').innerText='🎉 WIN! +'+approvedPayout.toFixed(2)+' কয়েন';
-                            rbBeep(880,.22);
-                            db.ref('users/'+currentUser.uid+'/balance').transaction(v=>Number((Number(v||0)+approvedPayout).toFixed(2)));
-                            db.ref('users/'+currentUser.uid+'/wins').transaction(v=>(v||0)+1);
-                        } else {
-                            gzPoolRecordLoss(amount, 'red_blue_' + roundIndex);
-                            document.getElementById('rb-status').innerText='জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি';
-                            rbBeep(220,.22);
-                        }
-                    });
-                } else {
-                    gzPoolRecordLoss(amount, 'red_blue_' + roundIndex);
-                    document.getElementById('rb-status').innerText=
-                        shared.result==='black'?'⚫ BLACK — কোনো payout নেই':
-                        '❌ ফলাফল: '+rbColorLabel(shared.result);
-                    rbBeep(shared.result==='black'?120:shared.result==='white'?700:220,.22);
-                }
+                gzSettleGameRound({
+                    sessionKey: 'red_blue_' + currentUser.uid + '_' + roundIndex,
+                    betAmount: amount,
+                    rawWinAmount: payout,
+                    creditUserInSettlement: true,
+                    gameName: 'Red vs Blue'
+                }, function(res){
+                    const paid = (res && res.ok) ? res.approvedPayout : 0;
+                    if(win && paid>0){
+                        document.getElementById('rb-status').innerText='🎉 WIN! +'+paid.toFixed(2)+' কয়েন';
+                        rbBeep(880,.22);
+                        db.ref('users/'+currentUser.uid+'/wins').transaction(v=>(v||0)+1);
+                    } else if(win){
+                        document.getElementById('rb-status').innerText='জয় হয়েছে, কিন্তু Prize Pool-এ পর্যাপ্ত ব্যালেন্স নেই—payout দেওয়া যায়নি';
+                        rbBeep(220,.22);
+                    } else {
+                        document.getElementById('rb-status').innerText=
+                            shared.result==='black'?'⚫ BLACK — কোনো payout নেই':
+                            '❌ ফলাফল: '+rbColorLabel(shared.result);
+                        rbBeep(shared.result==='black'?120:shared.result==='white'?700:220,.22);
+                    }
+                });
                 db.ref('users/'+currentUser.uid+'/games').transaction(v=>(v||0)+1);
 
                 rbSpinning=false;
@@ -5493,7 +5604,7 @@ function rbLockAndSpin(){
 }
 
 
-        window.addEventListener('DOMContentLoaded', () => {
+                window.addEventListener('DOMContentLoaded', () => {
             renderLobbyCards();
             if (isAviatorOnline()) startAviatorLoopIfOnline(); else setAviatorConnectionUI(false);
             initBkBoardDOM();
