@@ -2261,6 +2261,794 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
       </div>
     </div>
 
+    <style>
+      /* CRASH MINI */
+      #crash-mini-screen { background: radial-gradient(circle at 50% 10%, #1c2848 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .cm-container { width: 100%; max-width: 430px; background: rgba(18, 22, 33, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .cm-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .cm-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #ffcc00, #ff6600); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .cm-bal-pill { background: #0b1324; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .cm-stage { height: 185px; background: radial-gradient(circle at 50% 75%, #162442 0%, #070b14 85%); border: 2px solid #28375c; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+      .cm-mult { font-size: 2.2rem; font-weight: 900; color: #35efc1; }
+      .cm-mult.burst { color: #ff4d5e; }
+      .cm-ship { font-size: 2.5rem; transition: transform 0.08s linear; }
+      .cm-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .cm-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .cm-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .cm-bet-box input { width: 100%; background: #0d1322; border: 1px solid #4a5c8a; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .cm-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .cm-btn-start { background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; }
+      .cm-btn-cashout { background: linear-gradient(135deg, #2ee06a, #128c3b); color: #fff; }
+      .cm-btn-disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+
+      /* HI-LO CARD */
+      #hi-lo-card-screen { background: radial-gradient(circle at 50% 10%, #3a1246 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .hl-container { width: 100%; max-width: 430px; background: rgba(24, 12, 34, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .hl-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .hl-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #f0abfc, #ffcc00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .hl-bal-pill { background: #14091f; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .hl-stage { background: radial-gradient(circle at 50% 40%, #2e1240 0%, #0c0612 85%); border: 2px solid #4c1d6b; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 10px; }
+      .hl-card { width: 84px; height: 114px; border-radius: 14px; background: linear-gradient(145deg, #ffffff, #e2e8f0); border: 3px solid #ffd23f; color: #0f172a; font-size: 1.7rem; font-weight: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(0,0,0,0.5); }
+      .hl-guesses { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+      .hl-guess-btn { padding: 11px; border-radius: 12px; border: 2px solid #7e22ce; background: #1b0d29; color: #fff; font-weight: 900; font-size: 0.9rem; cursor: pointer; }
+      .hl-guess-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      .hl-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .hl-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .hl-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .hl-bet-box input { width: 100%; background: #12091c; border: 1px solid #7e22ce; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .hl-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .hl-btn-start { background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; }
+      .hl-btn-cashout { background: linear-gradient(135deg, #2ee06a, #128c3b); color: #fff; }
+      .hl-btn-disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+
+      /* LUCKY WHEEL */
+      #lucky-wheel-screen { background: radial-gradient(circle at 50% 10%, #123c42 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .lw-container { width: 100%; max-width: 430px; background: rgba(12, 26, 32, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .lw-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .lw-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #35efc1, #ffcc00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .lw-bal-pill { background: #07161c; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .lw-wheel-box { position: relative; width: 170px; height: 170px; margin: 10px auto; border-radius: 50%; border: 5px solid #ffd23f; background: conic-gradient(#e11d48 0deg 60deg, #0284c7 60deg 120deg, #16a34a 120deg 180deg, #9333ea 180deg 240deg, #ea580c 240deg 300deg, #0d9488 300deg 360deg); display: flex; align-items: center; justify-content: center; transition: transform 2.2s cubic-bezier(.15,.8,.2,1); }
+      .lw-center { width: 52px; height: 52px; border-radius: 50%; background: #0b1324; border: 2px solid #fff; color: #ffd23f; font-weight: 900; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; }
+      .lw-legend { display: flex; justify-content: space-around; font-size: 0.68rem; color: #cbd5e1; margin-bottom: 8px; flex-wrap: wrap; gap: 4px; }
+      .lw-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .lw-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .lw-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .lw-bet-box input { width: 100%; background: #08151b; border: 1px solid #2b6b78; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .lw-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .lw-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+
+      /* KENO LUCKY NUMBERS */
+      #keno-lucky-screen { background: radial-gradient(circle at 50% 10%, #3c260a 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .kn-container { width: 100%; max-width: 430px; background: rgba(24, 18, 10, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .kn-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .kn-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #ffe27a, #ff9900); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .kn-bal-pill { background: #140f07; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .kn-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; background: #0b0804; padding: 8px; border-radius: 14px; border: 2px solid #5c3d12; margin-bottom: 10px; }
+      .kn-num { height: 38px; border-radius: 9px; border: 1.5px solid #4a3210; background: #171109; color: #e2e8f0; font-weight: 800; font-size: 0.85rem; cursor: pointer; }
+      .kn-num.picked { border-color: #ffd23f; background: #4a2e08; color: #ffe27a; }
+      .kn-num.hit { border-color: #2ee06a; background: #0d3b22; color: #6dffa0; }
+      .kn-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .kn-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .kn-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .kn-bet-box input { width: 100%; background: #120d06; border: 1px solid #785016; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .kn-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .kn-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+    </style>
+
+    <!-- CRASH MINI SCREEN -->
+    <div class="page-screen" id="crash-mini-screen">
+      <div class="cm-container">
+        <div class="cm-head">
+          <div class="cm-title">🚀 CRASH MINI</div>
+          <div class="cm-bal-pill">🪙 <span id="cm-bal">0.00</span></div>
+        </div>
+        <div class="cm-stage">
+          <div class="cm-mult" id="cm-mult">1.00x</div>
+          <div class="cm-ship" id="cm-ship">🚀</div>
+        </div>
+        <div class="cm-status" id="cm-status">বেট দিয়ে LAUNCH চাপুন, বাস্ট হওয়ার আগেই CASH OUT করুন!</div>
+        <div class="cm-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="cm-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="cm-btn cm-btn-start" id="cm-main-btn">LAUNCH ROCKET</button>
+      </div>
+    </div>
+
+    <!-- HI-LO CARD SCREEN -->
+    <div class="page-screen" id="hi-lo-card-screen">
+      <div class="hl-container">
+        <div class="hl-head">
+          <div class="hl-title">🃏 HI-LO CARD</div>
+          <div class="hl-bal-pill">🪙 <span id="hl-bal">0.00</span></div>
+        </div>
+        <div class="tc-stats">
+          <div><small>সঠিক কার্ড</small><b id="hl-streak">0</b></div>
+          <div><small>বর্তমান গুণক</small><b id="hl-mult">1.00x</b></div>
+          <div><small>বর্তমান উইন</small><b id="hl-win">0.00</b></div>
+        </div>
+        <div class="hl-stage">
+          <div class="hl-card" id="hl-card"><span id="hl-rank">7</span><span id="hl-suit" style="font-size:1.1rem">♠️</span></div>
+          <div style="font-size:0.72rem;color:#d8b4fe;">কার্ড মান: 2 (ছোট) থেকে 14/A (বড়)</div>
+        </div>
+        <div class="hl-guesses">
+          <button type="button" class="hl-guess-btn" id="hl-higher-btn" onclick="hlGuess('higher')" disabled>⬆ HIGHER (বড়)</button>
+          <button type="button" class="hl-guess-btn" id="hl-lower-btn" onclick="hlGuess('lower')" disabled>⬇ LOWER (ছোট)</button>
+        </div>
+        <div class="hl-status" id="hl-status">বেট দিয়ে START কার্ড চাপুন! 🃏</div>
+        <div class="hl-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="hl-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="hl-btn hl-btn-start" id="hl-main-btn">START CARD</button>
+      </div>
+    </div>
+
+    <!-- LUCKY WHEEL SCREEN -->
+    <div class="page-screen" id="lucky-wheel-screen">
+      <div class="lw-container">
+        <div class="lw-head">
+          <div class="lw-title">🎡 LUCKY WHEEL</div>
+          <div class="lw-bal-pill">🪙 <span id="lw-bal">0.00</span></div>
+        </div>
+        <div class="lw-wheel-box" id="lw-wheel">
+          <div class="lw-center" id="lw-center">SPIN</div>
+        </div>
+        <div class="lw-legend">
+          <span>0.5x</span><span>1.2x</span><span>1.5x</span><span>2.0x</span><span>3.0x</span><span>5.0x</span>
+        </div>
+        <div class="lw-status" id="lw-status">বেট বসিয়ে SPIN WHEEL চাপুন! 🎡</div>
+        <div class="lw-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="lw-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="lw-btn" id="lw-spin-btn" onclick="lwSpin()">SPIN WHEEL</button>
+      </div>
+    </div>
+
+    <!-- KENO LUCKY NUMBERS SCREEN -->
+    <div class="page-screen" id="keno-lucky-screen">
+      <div class="kn-container">
+        <div class="kn-head">
+          <div class="kn-title">🔢 KENO LUCKY</div>
+          <div class="kn-bal-pill">🪙 <span id="kn-bal">0.00</span></div>
+        </div>
+        <div class="kn-grid" id="kn-grid"></div>
+        <div class="kn-status" id="kn-status">১ থেকে ৫টি নম্বর বেছে PLAY KENO চাপুন!</div>
+        <div class="kn-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="kn-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="kn-btn" id="kn-play-btn" onclick="knPlay()">PLAY KENO</button>
+      </div>
+    </div>
+
+    <style>
+      /* CRASH GUN */
+      #crash-gun-screen { background: radial-gradient(circle at 50% 10%, #3b101d 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .cgg-container { width: 100%; max-width: 430px; background: rgba(24, 12, 18, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .cgg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .cgg-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #ffcc00, #ff3b3b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .cgg-bal-pill { background: #17080e; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .cgg-stage { height: 185px; background: radial-gradient(circle at 50% 70%, #330d19 0%, #09060b 85%); border: 2px solid #59182c; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+      .cgg-mult { font-size: 2.2rem; font-weight: 900; color: #ffd23f; }
+      .cgg-mult.jam { color: #ff4d5e; }
+      .cgg-gun { font-size: 2.6rem; transition: transform 0.08s linear; }
+      .cgg-gun.firing { transform: scale(1.12) rotate(-8deg); }
+      .cgg-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .cgg-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .cgg-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .cgg-bet-box input { width: 100%; background: #14080e; border: 1px solid #7d223d; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .cgg-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .cgg-btn-start { background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; }
+      .cgg-btn-cashout { background: linear-gradient(135deg, #2ee06a, #128c3b); color: #fff; }
+    </style>
+
+    <!-- CRASH GUN SCREEN -->
+    <div class="page-screen" id="crash-gun-screen">
+      <div class="cgg-container">
+        <div class="cgg-head">
+          <div class="cgg-title">🔫 CRASH GUN</div>
+          <div class="cgg-bal-pill">🪙 <span id="cgg-bal">0.00</span></div>
+        </div>
+        <div class="cgg-stage">
+          <div class="cgg-mult" id="cgg-mult">1.00x</div>
+          <div class="cgg-gun" id="cgg-gun">🔫</div>
+        </div>
+        <div class="cgg-status" id="cgg-status">বেট দিয়ে FIRE চাপুন, জ্যাম/ওভারহিট হওয়ার আগেই CASH OUT করুন!</div>
+        <div class="cgg-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="cgg-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="cgg-btn cgg-btn-start" id="cgg-main-btn">FIRE GUN</button>
+      </div>
+    </div>
+
+    <style>
+      /* DRAGON VS TIGER */
+      #dragon-tiger-screen { background: radial-gradient(circle at 50% 10%, #4a0e17 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .dt-container { width: 100%; max-width: 430px; background: rgba(24, 12, 16, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .dt-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .dt-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #ff5252, #ffcc00, #35efc1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .dt-bal-pill { background: #14090d; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .dt-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+      .dt-slot { background: #0e1320; border: 2px solid #2b3856; border-radius: 14px; padding: 14px 8px; text-align: center; }
+      .dt-face { font-size: 1.7rem; font-weight: 900; color: #ffd23f; margin-top: 6px; }
+      .dt-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+      .dt-choice { padding: 10px 4px; border-radius: 11px; border: 2px solid #394867; background: #121827; color: #fff; font-weight: 900; font-size: 0.8rem; cursor: pointer; }
+      .dt-choice.active { border-color: #35efc1; background: #12353d; box-shadow: 0 0 12px rgba(53,239,193,0.35); }
+      .dt-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .dt-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .dt-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .dt-bet-box input { width: 100%; background: #0d1322; border: 1px solid #4a5c8a; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .dt-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .dt-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+
+      /* LUCKY BOX */
+      #lucky-box-screen { background: radial-gradient(circle at 50% 10%, #3b1c5e 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .lb-container { width: 100%; max-width: 430px; background: rgba(24, 12, 36, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .lb-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .lb-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #e879f9, #ffcc00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .lb-bal-pill { background: #140920; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .lb-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+      .lb-box { height: 96px; border-radius: 14px; border: 2px solid #7e22ce; background: linear-gradient(145deg, #2a1142, #12081d); color: #fff; font-size: 2.1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+      .lb-box small { font-size: 0.75rem; font-weight: 900; color: #ffd23f; margin-top: 4px; }
+      .lb-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .lb-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .lb-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .lb-bet-box input { width: 100%; background: #12091c; border: 1px solid #7e22ce; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .lb-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .lb-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+
+      /* SPIN 8 */
+      #spin-eight-screen { background: radial-gradient(circle at 50% 10%, #0d3d35 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .se-container { width: 100%; max-width: 430px; background: rgba(10, 26, 24, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .se-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .se-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #35efc1, #ffcc00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .se-bal-pill { background: #071714; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .se-wheel { width: 168px; height: 168px; margin: 10px auto; border-radius: 50%; border: 5px solid #ffd23f; background: conic-gradient(#e11d48 0deg 45deg, #f97316 45deg 90deg, #eab308 90deg 135deg, #16a34a 135deg 180deg, #0284c7 180deg 225deg, #6366f1 225deg 270deg, #a855f7 270deg 315deg, #ec4899 315deg 360deg); display: flex; align-items: center; justify-content: center; transition: transform 2.2s cubic-bezier(.15,.8,.2,1); }
+      .se-center { width: 52px; height: 52px; border-radius: 50%; background: #081312; border: 2px solid #fff; color: #ffd23f; font-weight: 900; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; }
+      .se-legend { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 0.66rem; color: #cbd5e1; margin-bottom: 8px; }
+      .se-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .se-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .se-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .se-bet-box input { width: 100%; background: #071412; border: 1px solid #236b5e; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .se-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .se-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+    </style>
+
+    <!-- DRAGON VS TIGER SCREEN -->
+    <div class="page-screen" id="dragon-tiger-screen">
+      <div class="dt-container">
+        <div class="dt-head">
+          <div class="dt-title">🐉 DRAGON VS TIGER</div>
+          <div class="dt-bal-pill">🪙 <span id="dt-bal">0.00</span></div>
+        </div>
+        <div class="dt-cards">
+          <div class="dt-slot"><div style="font-size:0.75rem;color:#fca5a5;">🐉 DRAGON</div><div class="dt-face" id="dt-d-card">?</div></div>
+          <div class="dt-slot"><div style="font-size:0.75rem;color:#93c5fd;">🐯 TIGER</div><div class="dt-face" id="dt-t-card">?</div></div>
+        </div>
+        <div class="dt-choices">
+          <button type="button" class="dt-choice active" id="dt-pick-dragon" onclick="dtPick('dragon')">🐉 DRAGON (1.90x)</button>
+          <button type="button" class="dt-choice" id="dt-pick-tie" onclick="dtPick('tie')">🤝 TIE (6.00x)</button>
+          <button type="button" class="dt-choice" id="dt-pick-tiger" onclick="dtPick('tiger')">🐯 TIGER (1.90x)</button>
+        </div>
+        <div class="dt-status" id="dt-status">Dragon, Tie বা Tiger বেছে DEAL চাপুন!</div>
+        <div class="dt-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="dt-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="dt-btn" id="dt-deal-btn" onclick="dtDeal()">DEAL CARDS</button>
+      </div>
+    </div>
+
+    <!-- LUCKY BOX SCREEN -->
+    <div class="page-screen" id="lucky-box-screen">
+      <div class="lb-container">
+        <div class="lb-head">
+          <div class="lb-title">🎁 LUCKY BOX</div>
+          <div class="lb-bal-pill">🪙 <span id="lb-bal">0.00</span></div>
+        </div>
+        <div class="lb-boxes" id="lb-boxes">
+          <button type="button" class="lb-box" id="lb-b-0" onclick="lbOpen(0)">🎁<small>BOX 1</small></button>
+          <button type="button" class="lb-box" id="lb-b-1" onclick="lbOpen(1)">🎁<small>BOX 2</small></button>
+          <button type="button" class="lb-box" id="lb-b-2" onclick="lbOpen(2)">🎁<small>BOX 3</small></button>
+        </div>
+        <div class="lb-status" id="lb-status">বেট দিয়ে START বক্স চাপুন, তারপর একটি বক্স খুলুন!</div>
+        <div class="lb-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="lb-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="lb-btn" id="lb-start-btn" onclick="lbStart()">START ROUND</button>
+      </div>
+    </div>
+
+    <!-- SPIN 8 SCREEN -->
+    <div class="page-screen" id="spin-eight-screen">
+      <div class="se-container">
+        <div class="se-head">
+          <div class="se-title">🎡 SPIN 8</div>
+          <div class="se-bal-pill">🪙 <span id="se-bal">0.00</span></div>
+        </div>
+        <div class="se-wheel" id="se-wheel">
+          <div class="se-center" id="se-center">SPIN</div>
+        </div>
+        <div class="se-legend">
+          <span>0.5x</span><span>1.0x</span><span>1.5x</span><span>2.0x</span><span>3.0x</span><span>4.0x</span><span>6.0x</span><span>8.0x</span>
+        </div>
+        <div class="se-status" id="se-status">বেট বসিয়ে SPIN 8 চাপুন!</div>
+        <div class="se-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="se-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="se-btn" id="se-spin-btn" onclick="seSpin()">SPIN 8</button>
+      </div>
+    </div>
+
+    <style>
+      /* LIMBO ROCKET */
+      #limbo-rocket-screen { background: radial-gradient(circle at 50% 10%, #1b2848 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .lr-container { width: 100%; max-width: 430px; background: rgba(18, 22, 33, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .lr-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .lr-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #35efc1, #ffcc00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .lr-bal-pill { background: #0b1324; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .lr-stage { background: radial-gradient(circle at 50% 35%, #162442 0%, #070b14 85%); border: 2px solid #28375c; border-radius: 16px; padding: 18px 12px; text-align: center; margin-bottom: 10px; }
+      .lr-out { font-size: 2.3rem; font-weight: 900; color: #ffd23f; }
+      .lr-out.miss { color: #ff4d5e; }
+      .lr-out.hit { color: #2ee06a; }
+      .lr-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+      .lr-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; }
+      .lr-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .lr-box input { width: 100%; background: #0d1322; border: 1px solid #4a5c8a; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .lr-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .lr-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .lr-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+
+      /* NUMBER GUESS */
+      #number-guess-screen { background: radial-gradient(circle at 50% 10%, #2b1448 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .ng-container { width: 100%; max-width: 430px; background: rgba(20, 12, 34, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .ng-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .ng-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #e879f9, #ffcc00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .ng-bal-pill { background: #120920; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .ng-nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+      .ng-num { height: 40px; border-radius: 10px; border: 1.5px solid #5b21b6; background: #180c2b; color: #fff; font-weight: 900; font-size: 0.9rem; cursor: pointer; }
+      .ng-num.active { border-color: #35efc1; background: #133b42; color: #35efc1; }
+      .ng-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .ng-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .ng-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .ng-bet-box input { width: 100%; background: #0e0819; border: 1px solid #5b21b6; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .ng-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .ng-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+
+      /* FRUIT RUSH */
+      #fruit-rush-screen { background: radial-gradient(circle at 50% 10%, #3b190a 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .fr-container { width: 100%; max-width: 430px; background: rgba(24, 14, 9, 0.95); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .fr-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .fr-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #fb923c, #ffd23f); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .fr-bal-pill { background: #160d07; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .fr-reels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #0c0805; border: 2px solid #6b3410; border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+      .fr-cell { height: 68px; border-radius: 12px; background: #1c120b; border: 1.5px solid #9a4a16; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+      .fr-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .fr-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .fr-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .fr-bet-box input { width: 100%; background: #120b06; border: 1px solid #9a4a16; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .fr-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .fr-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+    </style>
+
+    <!-- LIMBO ROCKET SCREEN -->
+    <div class="page-screen" id="limbo-rocket-screen">
+      <div class="lr-container">
+        <div class="lr-head">
+          <div class="lr-title">🚀 LIMBO ROCKET</div>
+          <div class="lr-bal-pill">🪙 <span id="lr-bal">0.00</span></div>
+        </div>
+        <div class="lr-stage">
+          <div class="lr-out" id="lr-out">1.00x</div>
+          <div style="font-size:0.72rem;color:#94a3b8;margin-top:4px;">টার্গেট গুণক ছুঁতে পারলেই জয়!</div>
+        </div>
+        <div class="lr-grid">
+          <div class="lr-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="lr-bet-input" value="10" min="1" step="1"></div>
+          <div class="lr-box"><label>টার্গেট গুণক (x)</label><input type="number" id="lr-target-input" value="2.00" min="1.10" max="50" step="0.10"></div>
+        </div>
+        <div class="lr-status" id="lr-status">বেট ও টার্গেট সেট করে LAUNCH চাপুন!</div>
+        <button type="button" class="lr-btn" id="lr-launch-btn" onclick="lrLaunch()">LAUNCH</button>
+      </div>
+    </div>
+
+    <!-- NUMBER GUESS SCREEN -->
+    <div class="page-screen" id="number-guess-screen">
+      <div class="ng-container">
+        <div class="ng-head">
+          <div class="ng-title">🔢 NUMBER GUESS</div>
+          <div class="ng-bal-pill">🪙 <span id="ng-bal">0.00</span></div>
+        </div>
+        <div class="ng-nums" id="ng-nums"></div>
+        <div class="ng-status" id="ng-status">১ থেকে ১০-এর মধ্যে একটি নম্বর বেছে GUESS চাপুন! (8.00x)</div>
+        <div class="ng-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="ng-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="ng-btn" id="ng-guess-btn" onclick="ngPlay()">GUESS NUMBER</button>
+      </div>
+    </div>
+
+    <!-- FRUIT RUSH SCREEN -->
+    <div class="page-screen" id="fruit-rush-screen">
+      <div class="fr-container">
+        <div class="fr-head">
+          <div class="fr-title">🍉 FRUIT RUSH</div>
+          <div class="fr-bal-pill">🪙 <span id="fr-bal">0.00</span></div>
+        </div>
+        <div class="fr-reels">
+          <div class="fr-cell" id="fr-c0">🍉</div>
+          <div class="fr-cell" id="fr-c1">🍓</div>
+          <div class="fr-cell" id="fr-c2">🍋</div>
+        </div>
+        <div class="fr-status" id="fr-status">৩টি ফ্রুট মিললে 5.00x, ২টি মিললে 1.50x জয়!</div>
+        <div class="fr-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="fr-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="fr-btn" id="fr-spin-btn" onclick="frSpin()">SPIN FRUITS</button>
+      </div>
+    </div>
+
+    <style>
+      /* PREMIUM VIRTUAL CRICKET (Simplified, Clean & User-Friendly) */
+      #virtual-cricket-screen {
+        background: #141a23;
+        color: #fff;
+        padding: 0 0 84px 0;
+        align-items: center;
+        overflow-y: auto;
+      }
+      .pvc-shell {
+        width: 100%;
+        max-width: 450px;
+        min-height: 100vh;
+        background: #1b222e;
+        padding-top: 56px;
+        box-shadow: 0 0 32px rgba(0,0,0,0.55);
+      }
+      .pvc-top-bar {
+        background: linear-gradient(90deg, #f5b400, #ffcc33);
+        color: #111;
+        padding: 10px 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .pvc-bets-btn {
+        background: #fff3b0;
+        border: 1.5px solid #2b2618;
+        border-radius: 10px;
+        padding: 6px 11px;
+        font-weight: 900;
+        font-size: 0.82rem;
+        color: #111;
+        cursor: pointer;
+      }
+      .pvc-wallet-box {
+        text-align: right;
+        font-size: 0.74rem;
+        line-height: 1.3;
+        font-weight: 800;
+        color: #111;
+      }
+      .pvc-wallet-box b { font-size: 0.92rem; color: #0b2545; }
+      .pvc-hdr {
+        background: #232c3b;
+        padding: 10px 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+      }
+      .pvc-hdr-title { font-size: 0.98rem; font-weight: 900; color: #fff; }
+      .pvc-fmt-sel {
+        background: #101620;
+        color: #ffd23f;
+        border: 1px solid #f59e00;
+        border-radius: 8px;
+        padding: 4px 8px;
+        font-size: 0.76rem;
+        font-weight: 800;
+        outline: none;
+      }
+      .pvc-scoreboard {
+        background: linear-gradient(180deg, #123e27 0%, #0a2417 100%);
+        margin: 10px;
+        border-radius: 16px;
+        border: 1.5px solid #2e7d52;
+        padding: 12px;
+      }
+      .pvc-sb-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .pvc-team {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.95rem;
+        font-weight: 900;
+      }
+      .pvc-jersey {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+        background: #e11d48;
+      }
+      .pvc-jersey.b { background: #2563eb; }
+      .pvc-score { font-size: 1.05rem; font-weight: 900; color: #fff; }
+      .pvc-over { font-size: 0.8rem; color: #a7f3d0; font-weight: 800; margin-left: 6px; }
+      .pvc-win-bar {
+        height: 7px;
+        border-radius: 6px;
+        background: #ef4444;
+        overflow: hidden;
+        margin: 8px 0 4px;
+      }
+      .pvc-win-fill { height: 100%; background: #22c55e; transition: width 0.35s ease; }
+      .pvc-win-txt {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.72rem;
+        color: #d1fae5;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+      .pvc-balls-strip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow-x: auto;
+        background: rgba(0,0,0,0.32);
+        padding: 7px 8px;
+        border-radius: 10px;
+        scrollbar-width: none;
+      }
+      .pvc-balls-strip::-webkit-scrollbar { display: none; }
+      .pvc-ov-tag { font-size: 0.72rem; font-weight: 900; color: #fde047; white-space: nowrap; margin-right: 2px; }
+      .pvc-ball {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: #f8fafc;
+        color: #0f172a;
+        font-size: 0.76rem;
+        font-weight: 900;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .pvc-ball.r4 { background: #10b981; color: #fff; }
+      .pvc-ball.r6 { background: #f59e0b; color: #111; }
+      .pvc-ball.rw { background: #ef4444; color: #fff; }
+      .pvc-tabs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 5px;
+        padding: 0 10px 8px;
+      }
+      .pvc-tab {
+        padding: 8px 4px;
+        border-radius: 10px;
+        background: #232c3b;
+        color: #cbd5e1;
+        font-size: 0.75rem;
+        font-weight: 800;
+        text-align: center;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+      }
+      .pvc-tab.active {
+        background: #133c2e;
+        color: #6ee7b7;
+        border-color: #34d399;
+      }
+      .pvc-status {
+        margin: 0 10px 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: rgba(0,0,0,0.32);
+        text-align: center;
+        font-size: 0.8rem;
+        font-weight: 800;
+        color: #fde047;
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .pvc-market {
+        margin: 0 10px 10px;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid rgba(255,255,255,0.1);
+      }
+      .pvc-market-hdr {
+        background: #2a3444;
+        padding: 9px 12px;
+        font-size: 0.8rem;
+        font-weight: 800;
+        color: #f8fafc;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .pvc-row {
+        background: #f1f5f9;
+        color: #0f172a;
+        padding: 11px 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #cbd5e1;
+        cursor: pointer;
+        font-weight: 800;
+        font-size: 0.86rem;
+      }
+      .pvc-row:last-child { border-bottom: 0; }
+      .pvc-row.booked {
+        background: #fef3c7;
+        border-left: 4px solid #f59e0b;
+      }
+      .pvc-booked-tag {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #f59e0b;
+        color: #111;
+        font-size: 0.68rem;
+        font-weight: 900;
+      }
+      .pvc-odd {
+        background: #34d399;
+        color: #064e3b;
+        padding: 5px 11px;
+        border-radius: 8px;
+        font-weight: 900;
+        font-size: 0.88rem;
+        min-width: 56px;
+        text-align: center;
+      }
+      .pvc-slip {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: #101722;
+        border-top: 2px solid #f59e00;
+        padding: 10px 12px;
+        display: none;
+        justify-content: center;
+        z-index: 99990;
+      }
+      .pvc-slip.open { display: flex; }
+      .pvc-slip-inner {
+        width: 100%;
+        max-width: 450px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pvc-slip-info { flex: 1; font-size: 0.74rem; color: #cbd5e1; }
+      .pvc-slip-info b { display: block; color: #ffd23f; font-size: 0.84rem; }
+      .pvc-slip-in {
+        width: 78px;
+        padding: 8px;
+        border-radius: 8px;
+        border: 1.5px solid #f59e00;
+        background: #070b12;
+        color: #fff;
+        font-weight: 900;
+        font-size: 0.9rem;
+        text-align: center;
+        outline: none;
+      }
+      .pvc-slip-btn {
+        padding: 10px 14px;
+        border-radius: 8px;
+        border: 0;
+        background: linear-gradient(135deg, #22c55e, #15803d);
+        color: #fff;
+        font-weight: 900;
+        font-size: 0.82rem;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+    </style>
+
+    <!-- VIRTUAL CRICKET SCREEN -->
+    <div class="page-screen" id="virtual-cricket-screen">
+      <div class="pvc-shell">
+        <div class="pvc-top-bar">
+          <button type="button" class="pvc-bets-btn" onclick="pvcShowBookings()">📋 বুকিং (<span id="pvc-b-cnt">0</span>)</button>
+          <div class="pvc-wallet-box">
+            <div>ব্যালেন্স: 🪙 <b id="pvc-bal">0.00</b></div>
+            <div>চলমান বাজি: <span id="pvc-exp">0.00</span></div>
+          </div>
+        </div>
+
+        <div class="pvc-hdr">
+          <span class="pvc-hdr-title">🏏 ভার্চুয়াল ক্রিকেট (Live)</span>
+          <select id="pvc-fmt-select" class="pvc-fmt-sel" onchange="pvcChangeFormat(this.value)">
+            <option value="6" selected>৬ ওভার</option>
+            <option value="10">১০ ওভার</option>
+            <option value="15">১৫ ওভার</option>
+            <option value="20">২০ ওভার</option>
+          </select>
+        </div>
+
+        <div class="pvc-scoreboard">
+          <div class="pvc-sb-row">
+            <div class="pvc-team"><span class="pvc-jersey">👕</span><span id="pvc-name-a">DHAKA (V)</span></div>
+            <div><span class="pvc-score" id="pvc-score-a">0/0</span><span class="pvc-over" id="pvc-over-a">0.0 /6</span></div>
+          </div>
+          <div class="pvc-sb-row" style="margin-bottom:4px;">
+            <div class="pvc-team"><span class="pvc-jersey b">👕</span><span id="pvc-name-b">CHITTAGONG (V)</span></div>
+            <div><span class="pvc-score" id="pvc-score-b">52/4</span><span class="pvc-over" id="pvc-over-b">6.0 /6</span></div>
+          </div>
+          <div class="pvc-win-bar"><div class="pvc-win-fill" id="pvc-win-fill" style="width:50%;"></div></div>
+          <div class="pvc-win-txt">
+            <span id="pvc-pct-a-lbl">DHAKA (V) 50%</span>
+            <span id="pvc-pct-b-lbl">CHITTAGONG (V) 50%</span>
+          </div>
+          <div class="pvc-balls-strip" id="pvc-balls-strip"></div>
+        </div>
+
+        <div class="pvc-tabs">
+          <div class="pvc-tab active" id="pvc-tab-all" onclick="pvcSetTab('all')">সবগুলো</div>
+          <div class="pvc-tab" id="pvc-tab-runs" onclick="pvcSetTab('runs')">ওভার রান</div>
+          <div class="pvc-tab" id="pvc-tab-batsman" onclick="pvcSetTab('batsman')">ব্যাটসম্যান</div>
+          <div class="pvc-tab" id="pvc-tab-delivery" onclick="pvcSetTab('delivery')">পরের বল</div>
+        </div>
+
+        <div class="pvc-status" id="pvc-status">খেলা স্বয়ংক্রিয়ভাবে চলছে — যেকোনো অপশনে ক্লিক করে বুকিং দিন!</div>
+        <div id="pvc-markets"></div>
+      </div>
+
+      <div class="pvc-slip" id="pvc-slip">
+        <div class="pvc-slip-inner">
+          <div class="pvc-slip-info">
+            <b id="pvc-slip-name">Selection</b>
+            <span id="pvc-slip-odd">গুণক: 1.85x</span>
+          </div>
+          <input type="number" class="pvc-slip-in" id="pvc-slip-stake" value="10" min="1" step="1">
+          <button type="button" class="pvc-slip-btn" onclick="pvcPlaceBet()">বুকিং দিন</button>
+          <button type="button" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:10px 8px;font-weight:900;cursor:pointer;" onclick="document.getElementById('pvc-slip')?.classList.remove('open')">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      /* CARD 21 (HIT / STAND) */
+      #card-21-screen { background: radial-gradient(circle at 50% 10%, #0d4232 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .c21-container { width: 100%; max-width: 430px; background: rgba(12, 26, 22, 0.96); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .c21-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .c21-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #35efc1, #ffcc00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .c21-bal-pill { background: #071813; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .c21-table { background: radial-gradient(circle at 50% 35%, #124d3a 0%, #071a14 85%); border: 2px solid #256e56; border-radius: 16px; padding: 14px 10px; margin-bottom: 10px; text-align: center; }
+      .c21-total { font-size: 2rem; font-weight: 900; color: #ffd23f; }
+      .c21-total.bust { color: #ff4d5e; }
+      .c21-cards { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; min-height: 54px; }
+      .c21-card { width: 42px; height: 54px; border-radius: 8px; background: #fff; color: #0f172a; border: 2px solid #ffd23f; font-weight: 900; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.4); }
+      .c21-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+      .c21-act-btn { padding: 11px; border-radius: 12px; border: 0; font-weight: 900; font-size: 0.9rem; cursor: pointer; }
+      .c21-hit { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #fff; }
+      .c21-stand { background: linear-gradient(135deg, #2ee06a, #128c3b); color: #fff; }
+      .c21-act-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+      .c21-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .c21-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .c21-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .c21-bet-box input { width: 100%; background: #071510; border: 1px solid #256e56; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .c21-start-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .c21-start-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+    </style>
+
+    <!-- CARD 21 SCREEN -->
+    <div class="page-screen" id="card-21-screen">
+      <div class="c21-container">
+        <div class="c21-head">
+          <div class="c21-title">🃏 CARD 21 (HIT / STAND)</div>
+          <div class="c21-bal-pill">🪙 <span id="c21-bal">0.00</span></div>
+        </div>
+        <div class="c21-table">
+          <div style="font-size:0.72rem;color:#86efac;font-weight:800;">আপনার কার্ডের যোগফল (লক্ষ্য ২১ বা কাছাকাছি)</div>
+          <div class="c21-total" id="c21-total">0</div>
+          <div class="c21-cards" id="c21-cards"></div>
+        </div>
+        <div class="c21-actions">
+          <button type="button" class="c21-act-btn c21-hit" id="c21-hit-btn" onclick="c21Hit()" disabled>➕ HIT (আরও কার্ড)</button>
+          <button type="button" class="c21-act-btn c21-stand" id="c21-stand-btn" onclick="c21Stand()" disabled>✋ STAND (থামুন)</button>
+        </div>
+        <div class="c21-status" id="c21-status">বেট দিয়ে DEAL চাপুন — ২১ পার হলে ব্লাস্ট!</div>
+        <div class="c21-bet-box"><label>বেট পরিমাণ (Coin)</label><input type="number" id="c21-bet-input" value="10" min="1" step="1"></div>
+        <button type="button" class="c21-start-btn" id="c21-deal-btn" onclick="c21Start()">DEAL CARDS (1.90x)</button>
+      </div>
+    </div>
+
     <!-- PAGE 4: RED vs BLUE -->
     <div class="page-screen" id="redblue-game-screen">
         <div class="rb-container">
@@ -2375,6 +3163,110 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 svgIcon: `🪙`
             },
             {
+                id: 'crash-mini',
+                name: 'ক্রাশ মিনি (Crash Mini)',
+                provider: 'Gaming Zone',
+                screenId: 'crash-mini-screen',
+                svgBg: 'linear-gradient(135deg, #1b2848, #090b10)',
+                svgIcon: `🚀💥`
+            },
+            {
+                id: 'hi-lo-card',
+                name: 'হাই-লো কার্ড (Hi-Lo Card)',
+                provider: 'Gaming Zone',
+                screenId: 'hi-lo-card-screen',
+                svgBg: 'linear-gradient(135deg, #3a1246, #12091c)',
+                svgIcon: `🃏♠️`
+            },
+            {
+                id: 'lucky-wheel',
+                name: 'লাকি হুইল (Lucky Wheel)',
+                provider: 'Gaming Zone',
+                screenId: 'lucky-wheel-screen',
+                svgBg: 'linear-gradient(135deg, #123c42, #09181d)',
+                svgIcon: `🎡✨`
+            },
+            {
+                id: 'keno-lucky',
+                name: 'কেনো নম্বর (Keno)',
+                provider: 'Gaming Zone',
+                screenId: 'keno-lucky-screen',
+                svgBg: 'linear-gradient(135deg, #3c260a, #120b04)',
+                svgIcon: `🔢🎯`
+            },
+            {
+                id: 'crash-gun',
+                name: 'ক্র্যাশ গান (Crash Gun)',
+                provider: 'Gaming Zone',
+                screenId: 'crash-gun-screen',
+                svgBg: 'linear-gradient(135deg, #3b101d, #11070d)',
+                svgIcon: `🔫💥`
+            },
+            {
+                id: 'dragon-tiger',
+                name: 'ড্রাগন বনাম টাইগার (Dragon vs Tiger)',
+                provider: 'Gaming Zone',
+                screenId: 'dragon-tiger-screen',
+                svgBg: 'linear-gradient(135deg, #4a0e17, #11182c)',
+                svgIcon: `🐉🐯`
+            },
+            {
+                id: 'lucky-box',
+                name: 'লাকি বক্স (Lucky Box)',
+                provider: 'Gaming Zone',
+                screenId: 'lucky-box-screen',
+                svgBg: 'linear-gradient(135deg, #3b1c5e, #12091d)',
+                svgIcon: `🎁✨`
+            },
+            {
+                id: 'spin-eight',
+                name: 'স্পিন ৮ (Spin 8)',
+                provider: 'Gaming Zone',
+                screenId: 'spin-eight-screen',
+                svgBg: 'linear-gradient(135deg, #0d3d35, #08181b)',
+                svgIcon: `🎡🔥`
+            },
+            {
+                id: 'limbo-rocket',
+                name: 'লিম্বো রকেট (Limbo Rocket)',
+                provider: 'Gaming Zone',
+                screenId: 'limbo-rocket-screen',
+                svgBg: 'linear-gradient(135deg, #1b2848, #090b10)',
+                svgIcon: `🚀🎯`
+            },
+            {
+                id: 'number-guess',
+                name: 'নাম্বার গেস (Number Guess)',
+                provider: 'Gaming Zone',
+                screenId: 'number-guess-screen',
+                svgBg: 'linear-gradient(135deg, #2b1448, #0e091a)',
+                svgIcon: `🔢🎲`
+            },
+            {
+                id: 'fruit-rush',
+                name: 'ফ্রুট রাশ (Fruit Rush)',
+                provider: 'Gaming Zone',
+                screenId: 'fruit-rush-screen',
+                svgBg: 'linear-gradient(135deg, #3b190a, #120904)',
+                svgIcon: `🍉🍓`
+            },
+            {
+                id: 'virtual-cricket',
+                name: 'ভার্চুয়াল ক্রিকেট (Virtual Cricket)',
+                provider: 'Gaming Zone',
+                screenId: 'virtual-cricket-screen',
+                svgBg: 'linear-gradient(135deg, #104528, #071f12)',
+                svgIcon: `🏏🏆`
+            },
+            {
+                id: 'card-21',
+                name: 'কার্ড ২১ (Card 21)',
+                provider: 'Gaming Zone',
+                screenId: 'card-21-screen',
+                svgBg: 'linear-gradient(135deg, #0b3b2e, #09131c)',
+                svgIcon: `🃏2️⃣1️⃣`
+            },
+            {
                 id: 'red-blue',
                 name: 'রেড বনাম ব্লু (Red vs Blue)',
                 provider: 'Gaming Zone',
@@ -2388,7 +3280,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const gridContainer = document.getElementById('lobby-games-grid');
             gridContainer.innerHTML = '';
 
-            GAME_CONFIGS.forEach(game => {
+            gzGetSortedGames().forEach(game => {
                 const card = document.createElement('div');
                 card.className = 'game-card';
                 card.onclick = () => openGameScreen(game.screenId);
@@ -2406,7 +3298,33 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             });
         }
 
+        const GZ_PLAY_COUNTS_KEY = 'gz_game_plays_v1';
+        function gzGetPlayCounts() {
+            try {
+                const raw = localStorage.getItem(GZ_PLAY_COUNTS_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) { return {}; }
+        }
+        function gzRecordGamePlayByScreen(screenId) {
+            try {
+                const cfg = GAME_CONFIGS.find(g => g.screenId === screenId);
+                if (!cfg) return;
+                const counts = gzGetPlayCounts();
+                counts[cfg.id] = (Number(counts[cfg.id]) || 0) + 1;
+                localStorage.setItem(GZ_PLAY_COUNTS_KEY, JSON.stringify(counts));
+            } catch (e) {}
+        }
+        function gzGetSortedGames() {
+            const counts = gzGetPlayCounts();
+            return GAME_CONFIGS.map((g, idx) => ({ g, idx, plays: Number(counts[g.id]) || 0 }))
+                .sort((a, b) => (b.plays !== a.plays) ? (b.plays - a.plays) : (a.idx - b.idx))
+                .map(item => item.g);
+        }
+
         function openGameScreen(screenId) {
+            if (screenId !== 'redblue-game-screen' && typeof rbStopAllSound === 'function') rbStopAllSound();
+            gzRecordGamePlayByScreen(screenId);
             document.querySelectorAll('.page-screen').forEach(scr => scr.classList.remove('active'));
             document.getElementById(screenId).classList.add('active');
             if (typeof updateAnnouncementBars === 'function') updateAnnouncementBars();
@@ -2423,6 +3341,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         }
 
         function openLobby() {
+            if (typeof rbStopAllSound === 'function') rbStopAllSound();
+            if (typeof renderLobbyCards === 'function') renderLobbyCards();
             document.querySelectorAll('.page-screen').forEach(scr => scr.classList.remove('active'));
             document.getElementById('lobby-screen').classList.add('active');
             if (typeof updateAnnouncementBars === 'function') updateAnnouncementBars();
@@ -2491,6 +3411,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             if (winCents <= betCents) return true;
             const neededProfitCents = winCents - betCents;
             const availPoolCents = Math.max(0, gzToCents(gzSharedPool.availableBalance || 0));
+            if (availPoolCents <= 0 || neededProfitCents <= 0) return false;
             return availPoolCents >= neededProfitCents;
         }
 
@@ -3639,6 +4560,32 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             if (fkBalEl) fkBalEl.innerText = fkFormatDecimal(currentBalance);
 
             const rbBalEl = document.getElementById('rb-balance');
+            const c21BalEl = document.getElementById('c21-bal');
+            if (c21BalEl) c21BalEl.innerText = currentBalance.toFixed(2);
+            const pvcBalEl = document.getElementById('pvc-bal');
+            if (pvcBalEl) pvcBalEl.innerText = currentBalance.toFixed(2);
+            const lrBalEl = document.getElementById('lr-bal');
+            if (lrBalEl) lrBalEl.innerText = currentBalance.toFixed(2);
+            const ngBalEl = document.getElementById('ng-bal');
+            if (ngBalEl) ngBalEl.innerText = currentBalance.toFixed(2);
+            const frBalEl = document.getElementById('fr-bal');
+            if (frBalEl) frBalEl.innerText = currentBalance.toFixed(2);
+            const dtBalEl = document.getElementById('dt-bal');
+            if (dtBalEl) dtBalEl.innerText = currentBalance.toFixed(2);
+            const lbBalEl = document.getElementById('lb-bal');
+            if (lbBalEl) lbBalEl.innerText = currentBalance.toFixed(2);
+            const seBalEl = document.getElementById('se-bal');
+            if (seBalEl) seBalEl.innerText = currentBalance.toFixed(2);
+            const cgGunBalEl = document.getElementById('cgg-bal');
+            if (cgGunBalEl) cgGunBalEl.innerText = currentBalance.toFixed(2);
+            const cmBalEl = document.getElementById('cm-bal');
+            if (cmBalEl) cmBalEl.innerText = currentBalance.toFixed(2);
+            const hlBalEl = document.getElementById('hl-bal');
+            if (hlBalEl) hlBalEl.innerText = currentBalance.toFixed(2);
+            const lwBalEl = document.getElementById('lw-bal');
+            if (lwBalEl) lwBalEl.innerText = currentBalance.toFixed(2);
+            const knBalEl = document.getElementById('kn-bal');
+            if (knBalEl) knBalEl.innerText = currentBalance.toFixed(2);
             const tcBalEl = document.getElementById('tc-bal');
             if (tcBalEl) tcBalEl.innerText = currentBalance.toFixed(2);
             const drBalEl = document.getElementById('dr-bal');
@@ -4469,11 +5416,12 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 }
                 const availNow = Math.max(0, Number(gzSharedPool.availableBalance || 0));
                 let poolCrashMult = targetCrashPoint;
-                if (liveTotalBet > 0) {
-                    const maxMultFromPool = Math.max(1.00, Number((availNow / liveTotalBet).toFixed(2)));
-                    poolCrashMult = Math.min(poolCrashMult, maxMultFromPool);
-                } else if (availNow <= 0) {
-                    poolCrashMult = Math.min(poolCrashMult, 1.00);
+                if (availNow <= 0) {
+                    poolCrashMult = 1.00;
+                } else if (liveTotalBet > 0) {
+                    // Maximum multiplier where net profit `(mult - 1) * bet` is covered by availNow
+                    const maxProfitMult = 1.00 + (availNow / liveTotalBet);
+                    poolCrashMult = Math.min(poolCrashMult, Math.max(1.00, Number((Math.floor(maxProfitMult * 100) / 100).toFixed(2))));
                 }
                 currentLocalMult = Math.min(calculatedMult, poolCrashMult);
                 if (currentLocalMult <= poolCrashMult && calculatedMult >= poolCrashMult && poolCrashMult < targetCrashPoint) {
@@ -4642,7 +5590,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                                 bet.payout = 0;
                                 syncLocalAviatorBet(currentRoundIndex, bet);
                                 publishLiveBet(currentRoundIndex, {amount: betStake, status: 'lost'});
-                                alert('Prize Pool-এ পর্যাপ্ত ব্যালেন্স না থাকায় Cash Out payout দেওয়া যায়নি।');
+                                
                             } else {
                                 db.ref('users/' + uid + '/aviatorBets/' + roundKey + '/payout').set(finalPayout).catch(() => {});
                                 bet.payout = finalPayout;
@@ -5781,7 +6729,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const estWin = preCheck.indices.length > 0
                 ? +(activeBetNow * CG_MULTS[0] * Math.max(1, preCheck.indices.length/3) * (cgOwnRtpFactor>0?cgOwnRtpFactor:1) * 0.5 * (cgFree.active?cgScatterCfg.winMult:1) * CG_SYMBOL_PAYOUT_SCALE).toFixed(2)
                 : 0;
-            if (!cgConfig.testMode && ((preCheck.indices.length > 0 && !gzCanPoolCoverProfit(activeBetNow, estWin)) || (cgScatterHit && gzToCents(gzSharedPool.availableBalance || 0) <= 0))) {
+            if (!cgConfig.testMode && ((preCheck.indices.length > 0 && !gzCanPoolCoverProfit(activeBetNow, estWin)) || (cgScatterHit && !gzCanPoolCoverProfit(activeBetNow, gzFromCents(gzToCents(activeBetNow) + 100))))) {
                 cgScatterHit = false;
                 gzSanitizeBoardNoMatch(cgBoardState, CG_ITEMS, CG_SCATTER);
             }
@@ -5998,7 +6946,28 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         db.ref('.info/serverTimeOffset').on('value', snap=>{ rbServerOffset=Number(snap.val()||0); });
         function rbNow(){ return Date.now()+rbServerOffset; }
         function chooseRbColor(c){if(rbSpinning||rbBetLocked)return;rbColor=c;['red','blue','black','white'].forEach(x=>document.getElementById('rb-'+x+'-btn').classList.toggle('chosen',c===x));document.getElementById('rb-status').innerText='নির্বাচিত: '+({red:'🔴 RED',blue:'🔵 BLUE',black:'⚫ BLACK',white:'⚪ WHITE'}[c])}
-        function rbBeep(freq,dur=.09){if(!rbSound)return;try{if(!rbAudio)rbAudio=new(window.AudioContext||window.webkitAudioContext)();if(rbAudio.state==='suspended')rbAudio.resume();const o=rbAudio.createOscillator(),g=rbAudio.createGain();o.connect(g);g.connect(rbAudio.destination);o.frequency.value=freq;o.type='sine';g.gain.value=.045;o.start();o.stop(rbAudio.currentTime+dur)}catch(e){}}
+        function rbIsScreenActive(){
+    const scr = document.getElementById('redblue-game-screen');
+    return !document.hidden && !!(scr && scr.classList.contains('active'));
+}
+function rbStopAllSound(){
+    try {
+        if (rbAudio && typeof rbAudio.suspend === 'function' && rbAudio.state === 'running') {
+            rbAudio.suspend().catch(() => {});
+        }
+    } catch (e) {}
+}
+function rbBeep(freq,dur=.09){
+    if(!rbSound || !rbIsScreenActive()) { rbStopAllSound(); return; }
+    try{
+        if(!rbAudio) rbAudio=new(window.AudioContext||window.webkitAudioContext)();
+        if(rbAudio.state==='suspended') rbAudio.resume().catch(()=>{});
+        const o=rbAudio.createOscillator(),g=rbAudio.createGain();
+        o.connect(g);g.connect(rbAudio.destination);
+        o.frequency.value=freq;o.type='sine';g.gain.value=.045;
+        o.start();o.stop(rbAudio.currentTime+dur);
+    }catch(e){}
+}
         function toggleRbSound(){rbSound=!rbSound;document.getElementById('rb-sound-btn').innerText=rbSound?'🔊 Sound ON':'🔇 Sound OFF'}
         function rbUpdateCountdown(){const n=document.getElementById('rb-countdown'),s=document.getElementById('rb-round-status'),box=document.querySelector('.rb-live-countdown');if(!n)return;n.innerText=String(rbRoundSeconds);n.classList.toggle('pulse',rbRoundSeconds<=3);if(rbBetLocked){s.innerText='ROUND IN PROGRESS';box.classList.add('locked')}else{s.innerText='BETTING OPEN';box.classList.remove('locked')}}
         function rbStartLiveRound(){
@@ -6913,6 +7882,1109 @@ function rbLockAndSpin(){
             pdRenderSlots(-1); pdDrawBoard(null); pdUpdateUI();
             psUpdateUI();
             cfUpdateUI();
+        /* ===== 6. CRASH MINI ===== */
+        let cmFlying = false, cmBetCents = 0, cmMult = 1.00, cmTargetBurst = 1.00, cmTimer = null, cmSessionId = null;
+        function cmSetStatus(msg, col) {
+            const el = document.getElementById('cm-status');
+            if (el) { el.innerText = msg; el.style.color = col || '#cbd5e1'; }
+        }
+        function cmUpdateUI() {
+            const balEl = document.getElementById('cm-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const btn = document.getElementById('cm-main-btn');
+            const inp = document.getElementById('cm-bet-input');
+            if (!btn) return;
+            if (!cmFlying) {
+                btn.className = 'cm-btn cm-btn-start'; btn.innerText = 'LAUNCH ROCKET'; btn.disabled = false;
+                if (inp) inp.disabled = false;
+            } else {
+                const liveWin = gzFromCents(Math.round(cmBetCents * cmMult));
+                btn.className = 'cm-btn cm-btn-cashout'; btn.innerText = 'CASH OUT (' + liveWin.toFixed(2) + ')'; btn.disabled = false;
+                if (inp) inp.disabled = true;
+            }
+        }
+        function cmPickBurst(bCents) {
+            const availPool = Math.max(0, Number(gzSharedPool.availableBalance || 0));
+            const betClean = gzFromCents(bCents);
+            if (availPool <= 0 || betClean <= 0) return 1.00;
+            const maxProfitMult = 1.0 + (availPool / betClean);
+            const cap = Math.min(8.50, Math.max(1.00, Number((Math.floor(maxProfitMult * 100) / 100).toFixed(2))));
+            if (cap <= 1.01) return 1.00;
+            const raw = 1.0 + Math.pow(gzSecureRandom(), 2.2) * (cap - 1.0);
+            return Math.max(1.00, Math.min(cap, Number(raw.toFixed(2))));
+        }
+        function cmStartFlight() {
+            if (cmFlying) return;
+            if (!gzIsNetworkReady()) { cmSetStatus('ইন্টারনেট সংযোগ নেই 📡', '#ff9900'); return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('cm-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            if (!Number.isFinite(betAmt) || bCents < 100) { cmSetStatus('সর্বনিম্ন বেট ১ কয়েন!', '#ff4d5e'); return; }
+            if (gzToCents(currentBalance) < bCents) { cmSetStatus('পর্যাপ্ত ব্যালেন্স নেই! 😢', '#ff4d5e'); return; }
+            const betClean = gzFromCents(bCents);
+            cmSessionId = db.ref('users/' + currentUser.uid + '/gameSessions').push().key;
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                if (!ok) { cmSetStatus('পর্যাপ্ত ব্যালেন্স নেই! 😢', '#ff4d5e'); return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Crash Mini');
+                cmBetCents = bCents; cmMult = 1.00; cmTargetBurst = cmPickBurst(bCents); cmFlying = true;
+                const mEl = document.getElementById('cm-mult'), sEl = document.getElementById('cm-ship');
+                if (mEl) { mEl.classList.remove('burst'); mEl.innerText = '1.00x'; }
+                if (sEl) { sEl.innerText = '🚀'; sEl.style.transform = 'translateY(0px)'; }
+                cmSetStatus('🚀 রকেট উড়ছে! সময়মতো CASH OUT করুন!', '#35efc1');
+                cmUpdateUI();
+                cmTimer = setInterval(() => {
+                    cmMult = Number((cmMult + 0.04).toFixed(2));
+                    const lift = Math.min(70, Math.round((cmMult - 1) * 20));
+                    if (sEl) sEl.style.transform = 'translateY(-' + lift + 'px)';
+                    if (mEl) mEl.innerText = cmMult.toFixed(2) + 'x';
+                    cmUpdateUI();
+                    if (cmMult >= cmTargetBurst) {
+                        clearInterval(cmTimer); cmFlying = false;
+                        if (mEl) { mEl.classList.add('burst'); mEl.innerText = cmMult.toFixed(2) + 'x'; }
+                        if (sEl) sEl.innerText = '💥';
+                        cmSetStatus('💥 ' + cmMult.toFixed(2) + 'x-এ বাস্ট হয়েছে! বেট হেরেছেন।', '#ff4d5e');
+                        db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                        gzSettleGameRound({ sessionKey: 'crash_mini_' + (cmSessionId || Date.now()), betAmount: betClean, rawWinAmount: 0, creditUserInSettlement: false, gameName: 'Crash Mini' }, () => cmUpdateUI());
+                    }
+                }, 90);
+            });
+        }
+        function cmCashOut() {
+            if (!cmFlying) return;
+            clearInterval(cmTimer); cmFlying = false;
+            const betClean = gzFromCents(cmBetCents);
+            const payoutClean = gzFromCents(Math.round(cmBetCents * cmMult));
+            db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+            gzSettleGameRound({ sessionKey: 'crash_mini_' + (cmSessionId || Date.now()), betAmount: betClean, rawWinAmount: payoutClean, creditUserInSettlement: true, gameName: 'Crash Mini' }, res => {
+                const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                if (paid > 0) {
+                    db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                    cmSetStatus('🎉 CASH OUT সফল! +' + paid.toFixed(2) + ' (' + cmMult.toFixed(2) + 'x)', '#2ee06a');
+                } else {
+                    cmSetStatus('আবার চেষ্টা করুন ❌', '#ff3333');
+                }
+                cmUpdateUI();
+            });
+        }
+        document.getElementById('cm-main-btn')?.addEventListener('click', () => { if (!cmFlying) cmStartFlight(); else cmCashOut(); });
+
+        /* ===== 7. HI-LO CARD ===== */
+        const HL_SUITS = ['♠️', '♥', '♦', '♣'];
+        const HL_RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+        function hlRankLabel(r) { return r === 14 ? 'A' : r === 13 ? 'K' : r === 12 ? 'Q' : r === 11 ? 'J' : String(r); }
+        let hlActive = false, hlProcessing = false, hlBetCents = 0, hlStreak = 0, hlCurCard = 7, hlSessionId = null;
+        function hlGetMult(streak) {
+            if (streak <= 0) return 1.00;
+            return Math.max(1.01, Number((Math.pow(1.42, streak) * 0.96).toFixed(2)));
+        }
+        function hlSetStatus(msg, col) {
+            const el = document.getElementById('hl-status');
+            if (el) { el.innerText = msg; el.style.color = col || '#cbd5e1'; }
+        }
+        function hlUpdateUI() {
+            const balEl = document.getElementById('hl-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const sEl = document.getElementById('hl-streak'); if (sEl) sEl.innerText = String(hlStreak);
+            const mult = hlGetMult(hlStreak);
+            const mEl = document.getElementById('hl-mult'); if (mEl) mEl.innerText = mult.toFixed(2) + 'x';
+            const winCents = hlActive && hlStreak > 0 ? Math.round(hlBetCents * mult) : 0;
+            const wEl = document.getElementById('hl-win'); if (wEl) wEl.innerText = gzFromCents(winCents).toFixed(2);
+            const rEl = document.getElementById('hl-rank'); if (rEl) rEl.innerText = hlRankLabel(hlCurCard);
+            const hBtn = document.getElementById('hl-higher-btn'); if (hBtn) hBtn.disabled = !hlActive || hlProcessing;
+            const lBtn = document.getElementById('hl-lower-btn'); if (lBtn) lBtn.disabled = !hlActive || hlProcessing;
+            const btn = document.getElementById('hl-main-btn');
+            const inp = document.getElementById('hl-bet-input');
+            if (!btn) return;
+            if (hlProcessing) { btn.className = 'hl-btn hl-btn-disabled'; btn.innerText = 'প্রসেসিং...'; btn.disabled = true; return; }
+            if (!hlActive) {
+                btn.className = 'hl-btn hl-btn-start'; btn.innerText = 'START CARD'; btn.disabled = false;
+                if (inp) inp.disabled = false;
+            } else if (hlStreak === 0) {
+                btn.className = 'hl-btn hl-btn-disabled'; btn.innerText = 'HIGHER বা LOWER চাপুন'; btn.disabled = true;
+                if (inp) inp.disabled = true;
+            } else {
+                btn.className = 'hl-btn hl-btn-cashout'; btn.innerText = 'CASH OUT (' + gzFromCents(winCents).toFixed(2) + ')'; btn.disabled = false;
+            }
+        }
+        function hlStartGame() {
+            if (hlActive || hlProcessing) return;
+            if (!gzIsNetworkReady()) { hlSetStatus('ইন্টারনেট সংযোগ নেই 📡', '#ff9900'); return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('hl-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            if (!Number.isFinite(betAmt) || bCents < 100) { hlSetStatus('সর্বনিম্ন বেট ১ কয়েন!', '#ff4d5e'); return; }
+            if (gzToCents(currentBalance) < bCents) { hlSetStatus('পর্যাপ্ত ব্যালেন্স নেই! 😢', '#ff4d5e'); return; }
+            const betClean = gzFromCents(bCents);
+            hlProcessing = true; hlUpdateUI();
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                hlProcessing = false;
+                if (!ok) { hlSetStatus('পর্যাপ্ত ব্যালেন্স নেই! 😢', '#ff4d5e'); hlUpdateUI(); return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Hi-Lo Card');
+                hlBetCents = bCents; hlStreak = 0;
+                hlCurCard = HL_RANKS[gzSecureInt(HL_RANKS.length)];
+                hlSessionId = db.ref('users/' + currentUser.uid + '/gameSessions').push().key;
+                const sEl = document.getElementById('hl-suit'); if (sEl) sEl.innerText = HL_SUITS[gzSecureInt(HL_SUITS.length)];
+                hlActive = true; hlSetStatus('🃏 পরের কার্ডটি HIGHER নাকি LOWER হবে?', '#35efc1');
+                hlUpdateUI();
+            });
+        }
+        function hlGuess(dir) {
+            if (!hlActive || hlProcessing) return;
+            const nextMult = hlGetMult(hlStreak + 1);
+            const potWin = gzFromCents(Math.round(hlBetCents * nextMult));
+            const betClean = gzFromCents(hlBetCents);
+            let nextCard = HL_RANKS[gzSecureInt(HL_RANKS.length)];
+            let wonStep = (dir === 'higher') ? (nextCard >= hlCurCard) : (nextCard <= hlCurCard);
+            if (wonStep && !gzCanPoolCoverProfit(betClean, potWin)) {
+                const losingCards = HL_RANKS.filter(r => (dir === 'higher') ? (r < hlCurCard) : (r > hlCurCard));
+                if (losingCards.length) nextCard = losingCards[gzSecureInt(losingCards.length)];
+                wonStep = false;
+            }
+            hlCurCard = nextCard;
+            const sEl = document.getElementById('hl-suit'); if (sEl) sEl.innerText = HL_SUITS[gzSecureInt(HL_SUITS.length)];
+            if (!wonStep) {
+                hlActive = false; hlProcessing = true; hlUpdateUI();
+                hlSetStatus('❌ ভুল অনুমান! বেট হেরেছেন।', '#ff4d5e');
+                const uid = currentUser ? currentUser.uid : null;
+                if (uid) {
+                    db.ref('users/' + uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                    gzSettleGameRound({ sessionKey: 'hi_lo_' + (hlSessionId || Date.now()), betAmount: betClean, rawWinAmount: 0, creditUserInSettlement: false, gameName: 'Hi-Lo Card' }, () => { hlProcessing = false; hlUpdateUI(); });
+                } else { hlProcessing = false; hlUpdateUI(); }
+                return;
+            }
+            hlStreak++;
+            hlSetStatus('🎉 সঠিক! ' + hlStreak + 'টি কার্ড মিলেছে!', '#ffd23f');
+            hlUpdateUI();
+        }
+        function hlCashOut() {
+            if (!hlActive || hlProcessing || hlStreak <= 0) return;
+            hlActive = false; hlProcessing = true; hlUpdateUI();
+            const mult = hlGetMult(hlStreak);
+            const payoutClean = gzFromCents(Math.round(hlBetCents * mult));
+            const betClean = gzFromCents(hlBetCents);
+            const uid = currentUser ? currentUser.uid : null;
+            if (!uid) { hlProcessing = false; hlUpdateUI(); return; }
+            db.ref('users/' + uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+            gzSettleGameRound({ sessionKey: 'hi_lo_' + (hlSessionId || Date.now()), betAmount: betClean, rawWinAmount: payoutClean, creditUserInSettlement: true, gameName: 'Hi-Lo Card' }, res => {
+                hlProcessing = false;
+                const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                if (paid > 0) { db.ref('users/' + uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {}); hlSetStatus('🎉 CASH OUT সফল! +' + paid.toFixed(2) + ' কয়েন', '#2ee06a'); }
+                else hlSetStatus('আবার চেষ্টা করুন ❌', '#ff3333');
+                hlUpdateUI();
+            });
+        }
+        document.getElementById('hl-main-btn')?.addEventListener('click', () => { if (!hlActive) hlStartGame(); else if (hlStreak > 0) hlCashOut(); });
+
+        /* ===== 8. LUCKY WHEEL ===== */
+        const LW_MULTS = [0.50, 1.20, 1.50, 2.00, 3.00, 5.00];
+        let lwSpinning = false, lwDeg = 0;
+        function lwUpdateUI() {
+            const balEl = document.getElementById('lw-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const btn = document.getElementById('lw-spin-btn'); if (btn) btn.disabled = lwSpinning;
+            const inp = document.getElementById('lw-bet-input'); if (inp) inp.disabled = lwSpinning;
+        }
+        function lwSpin() {
+            if (lwSpinning) return;
+            if (!gzIsNetworkReady()) { const st = document.getElementById('lw-status'); if (st) { st.innerText = 'ইন্টারনেট সংযোগ নেই 📡', '#ff9900'; } return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('lw-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            const st = document.getElementById('lw-status');
+            if (!Number.isFinite(betAmt) || bCents < 100) { if (st) { st.innerText = 'সর্বনিম্ন বেট ১ কয়েন!'; st.style.color = '#ff4d5e'; } return; }
+            if (gzToCents(currentBalance) < bCents) { if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+            const betClean = gzFromCents(bCents);
+            const sessionKey = 'lucky_wheel_' + currentUser.uid + '_' + Date.now();
+            lwSpinning = true; lwUpdateUI();
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                if (!ok) { lwSpinning = false; lwUpdateUI(); if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Lucky Wheel');
+                if (st) { st.innerText = '🎡 হুইল ঘুরছে...'; st.style.color = '#ffd23f'; }
+                let idx = gzSecureInt(LW_MULTS.length);
+                let winClean = gzFromCents(Math.round(bCents * LW_MULTS[idx]));
+                if (!gzCanPoolCoverProfit(betClean, winClean)) {
+                    const aff = [];
+                    for (let i = 0; i < LW_MULTS.length; i++) {
+                        if (gzCanPoolCoverProfit(betClean, gzFromCents(Math.round(bCents * LW_MULTS[i])))) aff.push(i);
+                    }
+                    if (aff.length) {
+                        idx = aff[gzSecureInt(aff.length)];
+                        winClean = gzFromCents(Math.round(bCents * LW_MULTS[idx]));
+                    }
+                }
+                lwDeg += 720 + idx * 60 + 30;
+                const wEl = document.getElementById('lw-wheel');
+                if (wEl) wEl.style.transform = 'rotate(' + lwDeg + 'deg)';
+                setTimeout(() => {
+                    const cEl = document.getElementById('lw-center'); if (cEl) cEl.innerText = LW_MULTS[idx].toFixed(1) + 'x';
+                    db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                    gzSettleGameRound({ sessionKey, betAmount: betClean, rawWinAmount: winClean, creditUserInSettlement: true, gameName: 'Lucky Wheel' }, res => {
+                        const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                        if (paid > betClean) {
+                            db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                            if (st) { st.innerText = '🎉 ' + LW_MULTS[idx].toFixed(1) + 'x! WIN +' + paid.toFixed(2); st.style.color = '#2ee06a'; }
+                        } else if (paid > 0) {
+                            if (st) { st.innerText = '📉 ' + LW_MULTS[idx].toFixed(1) + 'x • ফেরত ' + paid.toFixed(2); st.style.color = '#ff9966'; }
+                        } else if (st) { st.innerText = '❌ বেট হেরেছেন!'; st.style.color = '#ff4d5e'; }
+                        lwSpinning = false; lwUpdateUI();
+                    });
+                }, 2250);
+            });
+        }
+
+        /* ===== 9. KENO LUCKY NUMBERS ===== */
+        let knPicked = new Set(), knPlaying = false;
+        function knInitGrid() {
+            const g = document.getElementById('kn-grid'); if (!g) return;
+            g.innerHTML = '';
+            for (let n = 1; n <= 20; n++) {
+                const b = document.createElement('button');
+                b.type = 'button'; b.className = 'kn-num'; b.id = 'kn-n-' + n; b.innerText = String(n);
+                if (knPicked.has(n)) b.classList.add('picked');
+                b.onclick = () => {
+                    if (knPlaying) return;
+                    if (knPicked.has(n)) knPicked.delete(n);
+                    else {
+                        if (knPicked.size >= 5) return alert('সর্বোচ্চ ৫টি নম্বর নিতে পারবেন');
+                        knPicked.add(n);
+                    }
+                    knInitGrid();
+                };
+                g.appendChild(b);
+            }
+        }
+        function knUpdateUI() {
+            const balEl = document.getElementById('kn-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const btn = document.getElementById('kn-play-btn'); if (btn) btn.disabled = knPlaying;
+            const inp = document.getElementById('kn-bet-input'); if (inp) inp.disabled = knPlaying;
+        }
+        function knPlay() {
+            if (knPlaying) return;
+            if (!gzIsNetworkReady()) { const st = document.getElementById('kn-status'); if (st) { st.innerText = 'ইন্টারনেট সংযোগ নেই 📡'; st.style.color = '#ff9900'; } return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const st = document.getElementById('kn-status');
+            if (knPicked.size < 1) { if (st) { st.innerText = 'কমপক্ষে ১টি নম্বর বেছে নিন!'; st.style.color = '#ff4d5e'; } return; }
+            const betAmt = Number(document.getElementById('kn-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            if (!Number.isFinite(betAmt) || bCents < 100) { if (st) { st.innerText = 'সর্বনিম্ন বেট ১ কয়েন!'; st.style.color = '#ff4d5e'; } return; }
+            if (gzToCents(currentBalance) < bCents) { if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+            const betClean = gzFromCents(bCents);
+            const sessionKey = 'keno_lucky_' + currentUser.uid + '_' + Date.now();
+            knPlaying = true; knUpdateUI();
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                if (!ok) { knPlaying = false; knUpdateUI(); if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Keno');
+                const drawn = new Set();
+                while (drawn.size < 6) drawn.add(gzSecureInt(20) + 1);
+                let hits = [...knPicked].filter(x => drawn.has(x)).length;
+                const multMap = { 0: 0, 1: 1.20, 2: 2.50, 3: 5.00, 4: 10.00, 5: 20.00 };
+                let winClean = gzFromCents(Math.round(bCents * (multMap[hits] || 0)));
+                if (winClean > betClean && !gzCanPoolCoverProfit(betClean, winClean)) {
+                    // Force non-winning draw if pool cannot cover win
+                    drawn.clear();
+                    while (drawn.size < 6) {
+                        const cand = gzSecureInt(20) + 1;
+                        if (!knPicked.has(cand)) drawn.add(cand);
+                    }
+                    hits = 0;
+                    winClean = 0;
+                }
+                knInitGrid();
+                drawn.forEach(d => {
+                    const el = document.getElementById('kn-n-' + d);
+                    if (el) el.classList.add('hit');
+                });
+                db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                gzSettleGameRound({ sessionKey, betAmount: betClean, rawWinAmount: winClean, creditUserInSettlement: true, gameName: 'Keno' }, res => {
+                    const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                    if (paid > 0) {
+                        db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                        if (st) { st.innerText = '🎉 ' + hits + 'টি নম্বর মিলেছে! WIN +' + paid.toFixed(2); st.style.color = '#2ee06a'; }
+                    } else if (st) { st.innerText = '❌ কোনো নম্বর মেলেনি — বেট হেরেছেন!'; st.style.color = '#ff4d5e'; }
+                    knPlaying = false; knUpdateUI();
+                });
+            });
+        }
+
+                    cmUpdateUI();
+            hlUpdateUI();
+            lwUpdateUI();
+            knInitGrid(); knUpdateUI();
+        /* ===== 10. CRASH GUN ===== */
+        let cggFiring = false, cggBetCents = 0, cggMult = 1.00, cggTargetJam = 1.00, cggTimer = null, cggSessionId = null;
+        function cggSetStatus(msg, col) {
+            const el = document.getElementById('cgg-status');
+            if (el) { el.innerText = msg; el.style.color = col || '#cbd5e1'; }
+        }
+        function cggUpdateUI() {
+            const balEl = document.getElementById('cgg-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const btn = document.getElementById('cgg-main-btn');
+            const inp = document.getElementById('cgg-bet-input');
+            if (!btn) return;
+            if (!cggFiring) {
+                btn.className = 'cgg-btn cgg-btn-start'; btn.innerText = 'FIRE GUN'; btn.disabled = false;
+                if (inp) inp.disabled = false;
+            } else {
+                const liveWin = gzFromCents(Math.round(cggBetCents * cggMult));
+                btn.className = 'cgg-btn cgg-btn-cashout'; btn.innerText = 'CASH OUT (' + liveWin.toFixed(2) + ')'; btn.disabled = false;
+                if (inp) inp.disabled = true;
+            }
+        }
+        function cggPickJam(bCents) {
+            const availPool = Math.max(0, Number(gzSharedPool.availableBalance || 0));
+            const betClean = gzFromCents(bCents);
+            if (availPool <= 0 || betClean <= 0) return 1.00;
+            const maxProfitMult = 1.0 + (availPool / betClean);
+            const cap = Math.min(9.00, Math.max(1.00, Number((Math.floor(maxProfitMult * 100) / 100).toFixed(2))));
+            if (cap <= 1.01) return 1.00;
+            const raw = 1.0 + Math.pow(gzSecureRandom(), 2.1) * (cap - 1.0);
+            return Math.max(1.00, Math.min(cap, Number(raw.toFixed(2))));
+        }
+        function cggStartFire() {
+            if (cggFiring) return;
+            if (!gzIsNetworkReady()) { cggSetStatus('ইন্টারনেট সংযোগ নেই 📡', '#ff9900'); return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('cgg-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            if (!Number.isFinite(betAmt) || bCents < 100) { cggSetStatus('সর্বনিম্ন বেট ১ কয়েন!', '#ff4d5e'); return; }
+            if (gzToCents(currentBalance) < bCents) { cggSetStatus('পর্যাপ্ত ব্যালেন্স নেই! 😢', '#ff4d5e'); return; }
+            const betClean = gzFromCents(bCents);
+            cggSessionId = db.ref('users/' + currentUser.uid + '/gameSessions').push().key;
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                if (!ok) { cggSetStatus('পর্যাপ্ত ব্যালেন্স নেই! 😢', '#ff4d5e'); return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Crash Gun');
+                cggBetCents = bCents; cggMult = 1.00; cggTargetJam = cggPickJam(bCents); cggFiring = true;
+                const mEl = document.getElementById('cgg-mult'), gEl = document.getElementById('cgg-gun');
+                if (mEl) { mEl.classList.remove('jam'); mEl.innerText = '1.00x'; }
+                if (gEl) { gEl.innerText = '🔫'; gEl.classList.add('firing'); }
+                cggSetStatus('🔫 ফায়ার চলছে! জ্যাম হওয়ার আগেই CASH OUT করুন!', '#ffd23f');
+                cggUpdateUI();
+                cggTimer = setInterval(() => {
+                    cggMult = Number((cggMult + 0.05).toFixed(2));
+                    if (mEl) mEl.innerText = cggMult.toFixed(2) + 'x';
+                    cggUpdateUI();
+                    if (cggMult >= cggTargetJam) {
+                        clearInterval(cggTimer); cggFiring = false;
+                        if (mEl) { mEl.classList.add('jam'); mEl.innerText = cggMult.toFixed(2) + 'x'; }
+                        if (gEl) { gEl.classList.remove('firing'); gEl.innerText = '💥'; }
+                        cggSetStatus('💥 ' + cggMult.toFixed(2) + 'x-এ গান জ্যাম হয়েছে! বেট হেরেছেন।', '#ff4d5e');
+                        db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                        gzSettleGameRound({ sessionKey: 'crash_gun_' + (cggSessionId || Date.now()), betAmount: betClean, rawWinAmount: 0, creditUserInSettlement: false, gameName: 'Crash Gun' }, () => cggUpdateUI());
+                    }
+                }, 90);
+            });
+        }
+        function cggCashOut() {
+            if (!cggFiring) return;
+            clearInterval(cggTimer); cggFiring = false;
+            const gEl = document.getElementById('cgg-gun'); if (gEl) gEl.classList.remove('firing');
+            const betClean = gzFromCents(cggBetCents);
+            const payoutClean = gzFromCents(Math.round(cggBetCents * cggMult));
+            db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+            gzSettleGameRound({ sessionKey: 'crash_gun_' + (cggSessionId || Date.now()), betAmount: betClean, rawWinAmount: payoutClean, creditUserInSettlement: true, gameName: 'Crash Gun' }, res => {
+                const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                if (paid > 0) {
+                    db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                    cggSetStatus('🎉 CASH OUT সফল! +' + paid.toFixed(2) + ' (' + cggMult.toFixed(2) + 'x)', '#2ee06a');
+                } else {
+                    cggSetStatus('আবার চেষ্টা করুন ❌', '#ff3333');
+                }
+                cggUpdateUI();
+            });
+        }
+        document.getElementById('cgg-main-btn')?.addEventListener('click', () => { if (!cggFiring) cggStartFire(); else cggCashOut(); });
+
+                    cggUpdateUI();
+        /* ===== 11. DRAGON VS TIGER ===== */
+        let dtChoice = 'dragon', dtDealing = false;
+        function dtUpdateUI() {
+            const balEl = document.getElementById('dt-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const btn = document.getElementById('dt-deal-btn'); if (btn) btn.disabled = dtDealing;
+            const inp = document.getElementById('dt-bet-input'); if (inp) inp.disabled = dtDealing;
+        }
+        function dtPick(c) {
+            if (dtDealing) return;
+            dtChoice = c;
+            ['dragon', 'tie', 'tiger'].forEach(k => document.getElementById('dt-pick-' + k)?.classList.toggle('active', k === c));
+            const st = document.getElementById('dt-status');
+            if (st) { st.innerText = 'নির্বাচিত: ' + c.toUpperCase(); st.style.color = '#ffd23f'; }
+        }
+        function dtDeal() {
+            if (dtDealing) return;
+            if (!gzIsNetworkReady()) { const st = document.getElementById('dt-status'); if (st) { st.innerText = 'ইন্টারনেট সংযোগ নেই 📡'; st.style.color = '#ff9900'; } return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('dt-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            const st = document.getElementById('dt-status');
+            if (!Number.isFinite(betAmt) || bCents < 100) { if (st) { st.innerText = 'সর্বনিম্ন বেট ১ কয়েন!'; st.style.color = '#ff4d5e'; } return; }
+            if (gzToCents(currentBalance) < bCents) { if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+            const betClean = gzFromCents(bCents);
+            const sessionKey = 'dragon_tiger_' + currentUser.uid + '_' + Date.now();
+            dtDealing = true; dtUpdateUI();
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                if (!ok) { dtDealing = false; dtUpdateUI(); if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Dragon vs Tiger');
+                let dVal = gzSecureInt(13) + 1;
+                let tVal = gzSecureInt(13) + 1;
+                const mult = dtChoice === 'tie' ? 6.00 : 1.90;
+                const potWin = gzFromCents(Math.round(bCents * mult));
+                let winner = dVal > tVal ? 'dragon' : (tVal > dVal ? 'tiger' : 'tie');
+                if (winner === dtChoice && !gzCanPoolCoverProfit(betClean, potWin)) {
+                    if (dtChoice === 'dragon') { dVal = 2; tVal = 11; winner = 'tiger'; }
+                    else if (dtChoice === 'tiger') { dVal = 11; tVal = 2; winner = 'dragon'; }
+                    else { dVal = 3; tVal = 9; winner = 'tiger'; }
+                }
+                const dEl = document.getElementById('dt-d-card'), tEl = document.getElementById('dt-t-card');
+                if (dEl) dEl.innerText = String(dVal);
+                if (tEl) tEl.innerText = String(tVal);
+                const isWin = (winner === dtChoice);
+                db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                gzSettleGameRound({ sessionKey, betAmount: betClean, rawWinAmount: isWin ? potWin : 0, creditUserInSettlement: true, gameName: 'Dragon vs Tiger' }, res => {
+                    const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                    if (isWin && paid > 0) {
+                        db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                        if (st) { st.innerText = '🎉 ' + winner.toUpperCase() + ' WIN! +' + paid.toFixed(2); st.style.color = '#2ee06a'; }
+                    } else if (st) { st.innerText = '❌ ফলাফল: ' + winner.toUpperCase() + ' — বেট হেরেছেন!'; st.style.color = '#ff4d5e'; }
+                    dtDealing = false; dtUpdateUI();
+                });
+            });
+        }
+
+        /* ===== 12. LUCKY BOX ===== */
+        let lbActive = false, lbProcessing = false, lbBetCents = 0, lbSessionId = null;
+        function lbUpdateUI() {
+            const balEl = document.getElementById('lb-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const btn = document.getElementById('lb-start-btn'); if (btn) { btn.disabled = lbActive || lbProcessing; btn.innerText = lbActive ? 'একটি বক্স খুলুন' : 'START ROUND'; }
+            const inp = document.getElementById('lb-bet-input'); if (inp) inp.disabled = lbActive || lbProcessing;
+            [0, 1, 2].forEach(i => { const b = document.getElementById('lb-b-' + i); if (b) b.disabled = !lbActive || lbProcessing; });
+        }
+        function lbStart() {
+            if (lbActive || lbProcessing) return;
+            if (!gzIsNetworkReady()) { const st = document.getElementById('lb-status'); if (st) { st.innerText = 'ইন্টারনেট সংযোগ নেই 📡'; st.style.color = '#ff9900'; } return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('lb-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            const st = document.getElementById('lb-status');
+            if (!Number.isFinite(betAmt) || bCents < 100) { if (st) { st.innerText = 'সর্বনিম্ন বেট ১ কয়েন!'; st.style.color = '#ff4d5e'; } return; }
+            if (gzToCents(currentBalance) < bCents) { if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+            const betClean = gzFromCents(bCents);
+            lbProcessing = true; lbUpdateUI();
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                lbProcessing = false;
+                if (!ok) { lbUpdateUI(); if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Lucky Box');
+                lbBetCents = bCents; lbSessionId = db.ref('users/' + currentUser.uid + '/gameSessions').push().key; lbActive = true;
+                [0, 1, 2].forEach(i => { const b = document.getElementById('lb-b-' + i); if (b) b.innerHTML = '🎁<small>BOX ' + (i + 1) + '</small>'; });
+                if (st) { st.innerText = '🎁 যেকোনো একটি বক্সে ক্লিক করুন!'; st.style.color = '#ffd23f'; }
+                lbUpdateUI();
+            });
+        }
+        function lbOpen(idx) {
+            if (!lbActive || lbProcessing) return;
+            lbActive = false; lbProcessing = true; lbUpdateUI();
+            const betClean = gzFromCents(lbBetCents);
+            const rewards = [0.00, 1.50, 3.00];
+            let m = rewards[gzSecureInt(rewards.length)];
+            let winClean = gzFromCents(Math.round(lbBetCents * m));
+            if (winClean > betClean && !gzCanPoolCoverProfit(betClean, winClean)) { m = 0.00; winClean = 0; }
+            const bEl = document.getElementById('lb-b-' + idx);
+            if (bEl) bEl.innerHTML = (winClean > 0 ? '💎' : '💨') + '<small>' + m.toFixed(1) + 'x</small>';
+            const st = document.getElementById('lb-status');
+            db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+            gzSettleGameRound({ sessionKey: 'lucky_box_' + (lbSessionId || Date.now()), betAmount: betClean, rawWinAmount: winClean, creditUserInSettlement: true, gameName: 'Lucky Box' }, res => {
+                lbProcessing = false;
+                const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                if (paid > 0) {
+                    db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                    if (st) { st.innerText = '🎉 বক্সে ' + m.toFixed(1) + 'x! WIN +' + paid.toFixed(2); st.style.color = '#2ee06a'; }
+                } else if (st) { st.innerText = '💨 খালি বক্স! বেট হেরেছেন।'; st.style.color = '#ff4d5e'; }
+                lbUpdateUI();
+            });
+        }
+
+        /* ===== 13. SPIN 8 ===== */
+        const SE_MULTS = [0.50, 1.00, 1.50, 2.00, 3.00, 4.00, 6.00, 8.00];
+        let seSpinning = false, seDeg = 0;
+        function seUpdateUI() {
+            const balEl = document.getElementById('se-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const btn = document.getElementById('se-spin-btn'); if (btn) btn.disabled = seSpinning;
+            const inp = document.getElementById('se-bet-input'); if (inp) inp.disabled = seSpinning;
+        }
+        function seSpin() {
+            if (seSpinning) return;
+            if (!gzIsNetworkReady()) { const st = document.getElementById('se-status'); if (st) { st.innerText = 'ইন্টারনেট সংযোগ নেই 📡'; st.style.color = '#ff9900'; } return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('se-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            const st = document.getElementById('se-status');
+            if (!Number.isFinite(betAmt) || bCents < 100) { if (st) { st.innerText = 'সর্বনিম্ন বেট ১ কয়েন!'; st.style.color = '#ff4d5e'; } return; }
+            if (gzToCents(currentBalance) < bCents) { if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+            const betClean = gzFromCents(bCents);
+            const sessionKey = 'spin_eight_' + currentUser.uid + '_' + Date.now();
+            seSpinning = true; seUpdateUI();
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                if (!ok) { seSpinning = false; seUpdateUI(); if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Spin 8');
+                if (st) { st.innerText = '🎡 স্পিন ৮ ঘুরছে...'; st.style.color = '#ffd23f'; }
+                let idx = gzSecureInt(SE_MULTS.length);
+                let winClean = gzFromCents(Math.round(bCents * SE_MULTS[idx]));
+                if (!gzCanPoolCoverProfit(betClean, winClean)) {
+                    const aff = [];
+                    for (let i = 0; i < SE_MULTS.length; i++) {
+                        if (gzCanPoolCoverProfit(betClean, gzFromCents(Math.round(bCents * SE_MULTS[i])))) aff.push(i);
+                    }
+                    if (aff.length) { idx = aff[gzSecureInt(aff.length)]; winClean = gzFromCents(Math.round(bCents * SE_MULTS[idx])); }
+                }
+                seDeg += 720 + idx * 45 + 22;
+                const wEl = document.getElementById('se-wheel');
+                if (wEl) wEl.style.transform = 'rotate(' + seDeg + 'deg)';
+                setTimeout(() => {
+                    const cEl = document.getElementById('se-center'); if (cEl) cEl.innerText = SE_MULTS[idx].toFixed(1) + 'x';
+                    db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                    gzSettleGameRound({ sessionKey, betAmount: betClean, rawWinAmount: winClean, creditUserInSettlement: true, gameName: 'Spin 8' }, res => {
+                        const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                        if (paid > betClean) {
+                            db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                            if (st) { st.innerText = '🎉 ' + SE_MULTS[idx].toFixed(1) + 'x! WIN +' + paid.toFixed(2); st.style.color = '#2ee06a'; }
+                        } else if (paid > 0) {
+                            if (st) { st.innerText = '📉 ' + SE_MULTS[idx].toFixed(1) + 'x • ফেরত ' + paid.toFixed(2); st.style.color = '#ff9966'; }
+                        } else if (st) { st.innerText = '❌ বেট হেরেছেন!'; st.style.color = '#ff4d5e'; }
+                        seSpinning = false; seUpdateUI();
+                    });
+                }, 2250);
+            });
+        }
+
+                    dtUpdateUI();
+            lbUpdateUI();
+            seUpdateUI();
+        /* ===== 14. LIMBO ROCKET ===== */
+        let lrBusy = false;
+        function lrUpdateUI() {
+            const balEl = document.getElementById('lr-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const btn = document.getElementById('lr-launch-btn'); if (btn) btn.disabled = lrBusy;
+        }
+        function lrLaunch() {
+            if (lrBusy) return;
+            if (!gzIsNetworkReady()) { const st = document.getElementById('lr-status'); if (st) { st.innerText = 'ইন্টারনেট সংযোগ নেই 📡'; st.style.color = '#ff9900'; } return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('lr-bet-input')?.value || 0);
+            const targetMult = Number(document.getElementById('lr-target-input')?.value || 2);
+            const bCents = gzToCents(betAmt);
+            const st = document.getElementById('lr-status');
+            if (!Number.isFinite(betAmt) || bCents < 100) { if (st) { st.innerText = 'সর্বনিম্ন বেট ১ কয়েন!'; st.style.color = '#ff4d5e'; } return; }
+            if (!Number.isFinite(targetMult) || targetMult < 1.10) { if (st) { st.innerText = 'টার্গেট কমপক্ষে 1.10x হতে হবে!'; st.style.color = '#ff4d5e'; } return; }
+            if (gzToCents(currentBalance) < bCents) { if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+            const betClean = gzFromCents(bCents);
+            const potWin = gzFromCents(Math.round(bCents * targetMult));
+            const sessionKey = 'limbo_rocket_' + currentUser.uid + '_' + Date.now();
+            lrBusy = true; lrUpdateUI();
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                if (!ok) { lrBusy = false; lrUpdateUI(); if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Limbo Rocket');
+                const canCover = gzCanPoolCoverProfit(betClean, potWin);
+                let landed = canCover ? Number((1.00 + gzSecureRandom() * Math.max(2.5, targetMult * 1.4)).toFixed(2)) : Number((1.00 + gzSecureRandom() * Math.max(0.05, (targetMult - 1.01) * 0.85)).toFixed(2));
+                if (!canCover && landed >= targetMult) landed = Math.max(1.00, Number((targetMult - 0.15).toFixed(2)));
+                const isWin = canCover && landed >= targetMult;
+                const outEl = document.getElementById('lr-out');
+                if (outEl) { outEl.classList.remove('hit', 'miss'); outEl.classList.add(isWin ? 'hit' : 'miss'); outEl.innerText = landed.toFixed(2) + 'x'; }
+                db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                gzSettleGameRound({ sessionKey, betAmount: betClean, rawWinAmount: isWin ? potWin : 0, creditUserInSettlement: true, gameName: 'Limbo Rocket' }, res => {
+                    const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                    if (isWin && paid > 0) {
+                        db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                        if (st) { st.innerText = '🎉 টার্গেট ছুঁয়েছে! WIN +' + paid.toFixed(2); st.style.color = '#2ee06a'; }
+                    } else if (st) { st.innerText = '❌ ' + landed.toFixed(2) + 'x-এ থেমেছে — বেট হেরেছেন!'; st.style.color = '#ff4d5e'; }
+                    lrBusy = false; lrUpdateUI();
+                });
+            });
+        }
+
+        /* ===== 15. NUMBER GUESS ===== */
+        let ngPicked = 1, ngBusy = false;
+        function ngInitNums() {
+            const box = document.getElementById('ng-nums'); if (!box) return;
+            box.innerHTML = '';
+            for (let n = 1; n <= 10; n++) {
+                const b = document.createElement('button');
+                b.type = 'button'; b.className = 'ng-num' + (n === ngPicked ? ' active' : '');
+                b.innerText = String(n);
+                b.onclick = () => { if (!ngBusy) { ngPicked = n; ngInitNums(); } };
+                box.appendChild(b);
+            }
+        }
+        function ngUpdateUI() {
+            const balEl = document.getElementById('ng-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const btn = document.getElementById('ng-guess-btn'); if (btn) btn.disabled = ngBusy;
+        }
+        function ngPlay() {
+            if (ngBusy) return;
+            if (!gzIsNetworkReady()) { const st = document.getElementById('ng-status'); if (st) { st.innerText = 'ইন্টারনেট সংযোগ নেই 📡'; st.style.color = '#ff9900'; } return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('ng-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            const st = document.getElementById('ng-status');
+            if (!Number.isFinite(betAmt) || bCents < 100) { if (st) { st.innerText = 'সর্বনিম্ন বেট ১ কয়েন!'; st.style.color = '#ff4d5e'; } return; }
+            if (gzToCents(currentBalance) < bCents) { if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+            const betClean = gzFromCents(bCents);
+            const potWin = gzFromCents(Math.round(bCents * 8.00));
+            const sessionKey = 'number_guess_' + currentUser.uid + '_' + Date.now();
+            ngBusy = true; ngUpdateUI();
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                if (!ok) { ngBusy = false; ngUpdateUI(); if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Number Guess');
+                let rolled = gzSecureInt(10) + 1;
+                if (rolled === ngPicked && !gzCanPoolCoverProfit(betClean, potWin)) {
+                    rolled = (ngPicked % 10) + 1;
+                }
+                const isWin = (rolled === ngPicked);
+                db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                gzSettleGameRound({ sessionKey, betAmount: betClean, rawWinAmount: isWin ? potWin : 0, creditUserInSettlement: true, gameName: 'Number Guess' }, res => {
+                    const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                    if (isWin && paid > 0) {
+                        db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                        if (st) { st.innerText = '🎉 নম্বর ' + rolled + ' মিলেছে! WIN +' + paid.toFixed(2); st.style.color = '#2ee06a'; }
+                    } else if (st) { st.innerText = '❌ নম্বর এসেছে ' + rolled + ' — বেট হেরেছেন!'; st.style.color = '#ff4d5e'; }
+                    ngBusy = false; ngUpdateUI();
+                });
+            });
+        }
+
+        /* ===== 16. FRUIT RUSH ===== */
+        const FR_FRUITS = ['🍉', '🍓', '🍋', '🍍', '🍇'];
+        let frBusy = false;
+        function frUpdateUI() {
+            const balEl = document.getElementById('fr-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const btn = document.getElementById('fr-spin-btn'); if (btn) btn.disabled = frBusy;
+        }
+        function frSpin() {
+            if (frBusy) return;
+            if (!gzIsNetworkReady()) { const st = document.getElementById('fr-status'); if (st) { st.innerText = 'ইন্টারনেট সংযোগ নেই 📡'; st.style.color = '#ff9900'; } return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('fr-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            const st = document.getElementById('fr-status');
+            if (!Number.isFinite(betAmt) || bCents < 100) { if (st) { st.innerText = 'সর্বনিম্ন বেট ১ কয়েন!'; st.style.color = '#ff4d5e'; } return; }
+            if (gzToCents(currentBalance) < bCents) { if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+            const betClean = gzFromCents(bCents);
+            const sessionKey = 'fruit_rush_' + currentUser.uid + '_' + Date.now();
+            frBusy = true; frUpdateUI();
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                if (!ok) { frBusy = false; frUpdateUI(); if (st) { st.innerText = 'পর্যাপ্ত ব্যালেন্স নেই! 😢'; st.style.color = '#ff4d5e'; } return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Fruit Rush');
+                let picks = [
+                    FR_FRUITS[gzSecureInt(FR_FRUITS.length)],
+                    FR_FRUITS[gzSecureInt(FR_FRUITS.length)],
+                    FR_FRUITS[gzSecureInt(FR_FRUITS.length)]
+                ];
+                let mult = 0;
+                if (picks[0] === picks[1] && picks[1] === picks[2]) mult = 5.00;
+                else if (picks[0] === picks[1] || picks[1] === picks[2] || picks[0] === picks[2]) mult = 1.50;
+                let winClean = gzFromCents(Math.round(bCents * mult));
+                if (winClean > betClean && !gzCanPoolCoverProfit(betClean, winClean)) {
+                    picks = ['🍉', '🍓', '🍋'];
+                    mult = 0;
+                    winClean = 0;
+                }
+                for (let i = 0; i < 3; i++) {
+                    const el = document.getElementById('fr-c' + i);
+                    if (el) el.innerText = picks[i];
+                }
+                db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                gzSettleGameRound({ sessionKey, betAmount: betClean, rawWinAmount: winClean, creditUserInSettlement: true, gameName: 'Fruit Rush' }, res => {
+                    const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                    if (paid > betClean) {
+                        db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                        if (st) { st.innerText = '🎉 ' + mult.toFixed(1) + 'x! WIN +' + paid.toFixed(2); st.style.color = '#2ee06a'; }
+                    } else if (paid > 0) {
+                        if (st) { st.innerText = '📉 ' + mult.toFixed(1) + 'x • ফেরত ' + paid.toFixed(2); st.style.color = '#ff9966'; }
+                    } else if (st) { st.innerText = '❌ কোনো ফ্রুট মেলেনি — বেট হেরেছেন!'; st.style.color = '#ff4d5e'; }
+                    frBusy = false; frUpdateUI();
+                });
+            });
+        }
+
+                    lrUpdateUI();
+            ngInitNums(); ngUpdateUI();
+            frUpdateUI();
+        /* ===== 17. PREMIUM VIRTUAL CRICKET (6, 10, 15, 20 Overs + Booking Badge + Pool-Guard) ===== */
+        const PVC_PRESETS = [
+            { overs: 6,  teamA: 'DHAKA (V)',    teamB: 'CHITTAGONG (V)', bat1: 'Tanzid Hasan',  bat2: 'Towhid Hridoy', target: 52 },
+            { overs: 10, teamA: 'SYLHET (V)',   teamB: 'KHULNA (V)',     bat1: 'Litton Das',    bat2: 'Afif Hossain',  target: 84 },
+            { overs: 15, teamA: 'RAJSHAHI (V)', teamB: 'BARISHAL (V)',   bat1: 'Najmul Shanto', bat2: 'Mahmudullah',   target: 122 },
+            { overs: 20, teamA: 'PUNJAB (V)',   teamB: 'BENGALURU (V)',  bat1: 'Prabhsimran',   bat2: 'Shreyas Iyer',  target: 151 }
+        ];
+        const PVC_BALL_POOL = [
+            { label: '0', r: 0, w: 0, p: 0.28 },
+            { label: '1', r: 1, w: 0, p: 0.30 },
+            { label: '2', r: 2, w: 0, p: 0.16 },
+            { label: '4', r: 4, w: 0, p: 0.14 },
+            { label: '6', r: 6, w: 0, p: 0.05 },
+            { label: 'W', r: 0, w: 1, p: 0.07 }
+        ];
+        let pvcIdx = 0, pvcOvers = 6, pvcTeamA = 'DHAKA (V)', pvcTeamB = 'CHITTAGONG (V)';
+        let pvcBat1 = 'Tanzid Hasan', pvcBat2 = 'Towhid Hridoy', pvcTarget = 52;
+        let pvcRuns = 0, pvcWkts = 0, pvcBalls = 0, pvcCurOver = 1, pvcOverRuns = 0, pvcOverBalls = [];
+        let pvcTab = 'all', pvcSlip = null, pvcBookings = [], pvcExpCents = 0;
+
+        function pvcApplyPreset(idx, reset) {
+            pvcIdx = ((idx % PVC_PRESETS.length) + PVC_PRESETS.length) % PVC_PRESETS.length;
+            const p = PVC_PRESETS[pvcIdx];
+            pvcOvers = p.overs; pvcTeamA = p.teamA; pvcTeamB = p.teamB;
+            pvcBat1 = p.bat1; pvcBat2 = p.bat2;
+            pvcTarget = p.target + gzSecureInt(11) - 5;
+            if (reset) { pvcRuns = 0; pvcWkts = 0; pvcBalls = 0; pvcCurOver = 1; pvcOverRuns = 0; pvcOverBalls = []; }
+            const sel = document.getElementById('pvc-fmt-select');
+            if (sel) sel.value = String(pvcOvers);
+            pvcRenderMarkets(); pvcUpdateUI();
+        }
+        function pvcChangeFormat(val) {
+            const ov = Number(val);
+            const fIdx = PVC_PRESETS.findIndex(x => x.overs === ov);
+            if (fIdx >= 0) pvcApplyPreset(fIdx, true);
+        }
+        function pvcSetTab(t) {
+            pvcTab = t;
+            ['all', 'runs', 'batsman', 'delivery'].forEach(k => document.getElementById('pvc-tab-' + k)?.classList.toggle('active', k === t));
+            pvcRenderMarkets();
+        }
+        function pvcSetStatus(msg, col) {
+            const el = document.getElementById('pvc-status');
+            if (el) { el.innerText = msg; el.style.color = col || '#fde047'; }
+        }
+        function pvcGetMarkets() {
+            const ovNum = Math.min(pvcOvers, pvcCurOver);
+            const bNum = (pvcBalls % 6) + 1;
+            const bat1Line = Math.max(10.5, Number((pvcTarget * 0.32).toFixed(1)));
+            const bat2Line = Math.max(14.5, Number((pvcTarget * 0.56).toFixed(1)));
+            const list = [
+                {
+                    cat: 'all',
+                    title: 'কে জিতবে (Match Winner)',
+                    options: [
+                        { id: 'win_a', name: pvcTeamA, odd: 1.55, scope: 'match' },
+                        { id: 'win_b', name: pvcTeamB, odd: 2.35, scope: 'match' }
+                    ]
+                },
+                {
+                    cat: 'runs',
+                    title: `ওভার ${ovNum} — ৭.৫ রানের বেশি নাকি কম?`,
+                    options: [
+                        { id: 'ov_over', name: `ওভার ${ovNum} — ৮+ রান (Over)`, odd: 1.91, scope: 'over', pred: 'over' },
+                        { id: 'ov_under', name: `ওভার ${ovNum} — ৭ বা কম (Under)`, odd: 1.80, scope: 'over', pred: 'under' }
+                    ]
+                },
+                {
+                    cat: 'batsman',
+                    title: `${pvcBat1} মোট রান (${bat1Line.toFixed(1)})`,
+                    options: [
+                        { id: 'b1_over', name: `${pvcBat1} — বেশি (Over)`, odd: 1.85, scope: 'match' },
+                        { id: 'b1_under', name: `${pvcBat1} — কম (Under)`, odd: 1.85, scope: 'match' }
+                    ]
+                },
+                {
+                    cat: 'batsman',
+                    title: `${pvcBat2} মোট রান (${bat2Line.toFixed(1)})`,
+                    options: [
+                        { id: 'b2_over', name: `${pvcBat2} — বেশি (Over)`, odd: 1.85, scope: 'match' },
+                        { id: 'b2_under', name: `${pvcBat2} — কম (Under)`, odd: 1.85, scope: 'match' }
+                    ]
+                },
+                {
+                    cat: 'delivery',
+                    title: `পরবর্তী বল (${ovNum}.${bNum}) কী হবে?`,
+                    options: [
+                        { id: 'd_run', name: 'রান হবে (Run)', odd: 1.55, scope: 'ball', pred: 'run' },
+                        { id: 'd_dot', name: 'ডট বল (0)', odd: 3.10, scope: 'ball', pred: 'dot' },
+                        { id: 'd_wkt', name: 'উইকেট (OUT)', odd: 5.40, scope: 'ball', pred: 'wicket' }
+                    ]
+                }
+            ];
+            return pvcTab === 'all' ? list : list.filter(m => m.cat === pvcTab);
+        }
+        function pvcRenderMarkets() {
+            const box = document.getElementById('pvc-markets');
+            if (!box) return;
+            box.innerHTML = '';
+            const ovNum = Math.min(pvcOvers, pvcCurOver);
+            const bNum = (pvcBalls % 6) + 1;
+            pvcGetMarkets().forEach(m => {
+                const wrap = document.createElement('div');
+                wrap.className = 'pvc-market';
+                const hdr = document.createElement('div');
+                hdr.className = 'pvc-market-hdr';
+                hdr.innerHTML = `<span>📌 ${m.title}</span><span>${pvcOvers} ওভার</span>`;
+                wrap.appendChild(hdr);
+                m.options.forEach(opt => {
+                    const isBooked = pvcBookings.some(b =>
+                        b.id === opt.id &&
+                        (opt.scope !== 'over' || b.overNum === ovNum) &&
+                        (opt.scope !== 'ball' || (b.overNum === ovNum && b.ballNum === bNum))
+                    );
+                    const row = document.createElement('div');
+                    row.className = 'pvc-row' + (isBooked ? ' booked' : '');
+                    const tag = isBooked ? '<span class="pvc-booked-tag">বুকিং</span>' : '';
+                    row.innerHTML = `<span>${opt.name}${tag}</span><span class="pvc-odd">${opt.odd.toFixed(2)}</span>`;
+                    row.onclick = () => {
+                        pvcSlip = Object.assign({ marketTitle: m.title, overNum: ovNum, ballNum: bNum }, opt);
+                        const nm = document.getElementById('pvc-slip-name');
+                        const od = document.getElementById('pvc-slip-odd');
+                        if (nm) nm.innerText = opt.name;
+                        if (od) od.innerText = `গুণক: ${opt.odd.toFixed(2)}x`;
+                        document.getElementById('pvc-slip')?.classList.add('open');
+                    };
+                    wrap.appendChild(row);
+                });
+                box.appendChild(wrap);
+            });
+        }
+        function pvcShowBookings() {
+            if (!pvcBookings.length) { pvcSetStatus('বর্তমানে কোনো বুকিং নেই', '#cbd5e1'); return; }
+            const txt = pvcBookings.map(b => `${b.name} [বুকিং] (${gzFromCents(b.stakeCents).toFixed(0)}৳)`).join(', ');
+            pvcSetStatus(`বুকিং (${pvcBookings.length}টি): ${txt}`, '#fde047');
+        }
+        function pvcPlaceBet() {
+            if (!pvcSlip) return;
+            if (!gzIsNetworkReady()) { pvcSetStatus('ইন্টারনেট সংযোগ নেই 📡', '#ff9900'); return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const stakeAmt = Number(document.getElementById('pvc-slip-stake')?.value || 0);
+            const sCents = gzToCents(stakeAmt);
+            if (!Number.isFinite(stakeAmt) || sCents < 100) { pvcSetStatus('সর্বনিম্ন বাজি ১ কয়েন!', '#ff4d5e'); return; }
+            if (gzToCents(currentBalance) < sCents) { pvcSetStatus('পর্যাপ্ত ব্যালেন্স নেই!', '#ff4d5e'); return; }
+            const slipCopy = Object.assign({}, pvcSlip);
+            const betClean = gzFromCents(sCents);
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= sCents) return gzFromCents(c - sCents);
+            }, (err, ok) => {
+                if (!ok) { pvcSetStatus('পর্যাপ্ত ব্যালেন্স নেই!', '#ff4d5e'); return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Virtual Cricket');
+                pvcExpCents += sCents;
+                pvcBookings.push({
+                    id: slipCopy.id,
+                    name: slipCopy.name,
+                    odd: slipCopy.odd,
+                    stakeCents: sCents,
+                    scope: slipCopy.scope || 'match',
+                    pred: slipCopy.pred || '',
+                    overNum: slipCopy.overNum,
+                    ballNum: slipCopy.ballNum,
+                    sessionKey: 'vcricket_' + currentUser.uid + '_' + Date.now() + '_' + gzSecureInt(9999)
+                });
+                document.getElementById('pvc-slip')?.classList.remove('open');
+                pvcSetStatus(`✅ বুকিং হয়েছে: ${slipCopy.name} (${betClean.toFixed(2)}৳)`, '#34d399');
+                pvcRenderMarkets(); pvcUpdateUI();
+            });
+        }
+        function pvcSettleBookings(predFn) {
+            const keep = [];
+            pvcBookings.forEach(b => {
+                if (!predFn(b)) { keep.push(b); return; }
+                pvcExpCents = Math.max(0, pvcExpCents - b.stakeCents);
+                const betClean = gzFromCents(b.stakeCents);
+                const potWin = gzFromCents(Math.round(b.stakeCents * b.odd));
+                const won = (b._won === true) && gzCanPoolCoverProfit(betClean, potWin);
+                db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                gzSettleGameRound({
+                    sessionKey: b.sessionKey,
+                    betAmount: betClean,
+                    rawWinAmount: won ? potWin : 0,
+                    creditUserInSettlement: true,
+                    gameName: 'Virtual Cricket'
+                }, res => {
+                    const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                    if (won && paid > 0) {
+                        db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                        pvcSetStatus(`🎉 জয় (${b.name})! +${paid.toFixed(2)} কয়েন`, '#2ee06a');
+                    } else {
+                        pvcSetStatus(`❌ মেলেনি (${b.name}) — পরের বলে চেষ্টা করুন`, '#ff4d5e');
+                    }
+                    pvcUpdateUI();
+                });
+            });
+            pvcBookings = keep;
+        }
+        function pvcUpdateUI() {
+            const balEl = document.getElementById('pvc-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const expEl = document.getElementById('pvc-exp'); if (expEl) expEl.innerText = gzFromCents(pvcExpCents).toFixed(2);
+            const cntEl = document.getElementById('pvc-b-cnt'); if (cntEl) cntEl.innerText = String(pvcBookings.length);
+            const na = document.getElementById('pvc-name-a'); if (na) na.innerText = pvcTeamA;
+            const nb = document.getElementById('pvc-name-b'); if (nb) nb.innerText = pvcTeamB;
+            const sa = document.getElementById('pvc-score-a'); if (sa) sa.innerText = `${pvcRuns}/${pvcWkts}`;
+            const oa = document.getElementById('pvc-over-a'); if (oa) oa.innerText = `${Math.floor(pvcBalls / 6)}.${pvcBalls % 6} /${pvcOvers}`;
+            const sb = document.getElementById('pvc-score-b'); if (sb) sb.innerText = `${pvcTarget}/5`;
+            const ob = document.getElementById('pvc-over-b'); if (ob) ob.innerText = `${pvcOvers}.0 /${pvcOvers}`;
+            const pctA = Math.min(92, Math.max(8, Math.round((pvcRuns / Math.max(1, pvcTarget)) * 82)));
+            const fill = document.getElementById('pvc-win-fill'); if (fill) fill.style.width = pctA + '%';
+            const pa = document.getElementById('pvc-pct-a-lbl'); if (pa) pa.innerText = `${pvcTeamA} ${pctA}%`;
+            const pb = document.getElementById('pvc-pct-b-lbl'); if (pb) pb.innerText = `${pvcTeamB} ${100 - pctA}%`;
+            const strip = document.getElementById('pvc-balls-strip');
+            if (strip) {
+                strip.innerHTML = `<span class="pvc-ov-tag">ওভার ${pvcCurOver}:</span>`;
+                pvcOverBalls.forEach(lbl => {
+                    const s = document.createElement('span');
+                    s.className = 'pvc-ball' + (lbl === '4' ? ' r4' : lbl === '6' ? ' r6' : lbl === 'W' ? ' rw' : '');
+                    s.innerText = lbl;
+                    strip.appendChild(s);
+                });
+            }
+        }
+        function pvcSampleBall() {
+            let r = gzSecureRandom();
+            for (const item of PVC_BALL_POOL) { if (r <= item.p) return item; r -= item.p; }
+            return PVC_BALL_POOL[0];
+        }
+        setInterval(() => {
+            if (!document.getElementById('virtual-cricket-screen')?.classList.contains('active')) return;
+            const maxBalls = pvcOvers * 6;
+            const bat1Line = Math.max(10.5, Number((pvcTarget * 0.32).toFixed(1)));
+            const bat2Line = Math.max(14.5, Number((pvcTarget * 0.56).toFixed(1)));
+            if (pvcBalls >= maxBalls || pvcWkts >= 10) {
+                pvcBookings.forEach(b => {
+                    if (b.id === 'win_a') b._won = pvcRuns >= pvcTarget + 1;
+                    else if (b.id === 'win_b') b._won = pvcRuns <= pvcTarget;
+                    else if (b.id === 'b1_over') b._won = pvcRuns >= Math.ceil(bat1Line);
+                    else if (b.id === 'b1_under') b._won = pvcRuns < Math.ceil(bat1Line);
+                    else if (b.id === 'b2_over') b._won = pvcRuns >= Math.ceil(bat2Line);
+                    else if (b.id === 'b2_under') b._won = pvcRuns < Math.ceil(bat2Line);
+                    else b._won = false;
+                });
+                if (currentUser) pvcSettleBookings(b => b.scope === 'match');
+                pvcApplyPreset(pvcIdx + 1, true);
+                return;
+            }
+            if (pvcBalls > 0 && pvcBalls % 6 === 0) {
+                pvcBookings.forEach(b => {
+                    if (b.scope === 'over') b._won = (b.pred === 'over') ? (pvcOverRuns >= 8) : (pvcOverRuns < 8);
+                });
+                if (currentUser) pvcSettleBookings(b => b.scope === 'over');
+                pvcCurOver++; pvcOverRuns = 0; pvcOverBalls = [];
+            }
+            const ball = pvcSampleBall();
+            pvcBalls++; pvcRuns += ball.r; pvcWkts += ball.w; pvcOverRuns += ball.r; pvcOverBalls.push(ball.label);
+            pvcBookings.forEach(b => {
+                if (b.scope === 'ball') {
+                    if (b.pred === 'run') b._won = (ball.r > 0 && ball.w === 0);
+                    else if (b.pred === 'dot') b._won = (ball.r === 0 && ball.w === 0);
+                    else if (b.pred === 'wicket') b._won = (ball.w === 1);
+                }
+            });
+            if (currentUser) pvcSettleBookings(b => b.scope === 'ball');
+            pvcRenderMarkets(); pvcUpdateUI();
+        }, 2800);
+
+                    pvcRenderMarkets(); pvcUpdateUI();
+        /* ===== 18. CARD 21 (HIT / STAND) ===== */
+        let c21Active = false, c21Busy = false, c21BetCents = 0, c21Hand = [], c21SessionId = null;
+        function c21Sum(arr) { return arr.reduce((s, x) => s + x, 0); }
+        function c21SetStatus(msg, col) {
+            const el = document.getElementById('c21-status');
+            if (el) { el.innerText = msg; el.style.color = col || '#cbd5e1'; }
+        }
+        function c21UpdateUI() {
+            const balEl = document.getElementById('c21-bal'); if (balEl) balEl.innerText = Number(currentBalance || 0).toFixed(2);
+            const tot = c21Sum(c21Hand);
+            const tEl = document.getElementById('c21-total');
+            if (tEl) { tEl.innerText = String(tot); tEl.classList.toggle('bust', tot > 21); }
+            const cBox = document.getElementById('c21-cards');
+            if (cBox) {
+                cBox.innerHTML = '';
+                c21Hand.forEach(v => {
+                    const d = document.createElement('div'); d.className = 'c21-card'; d.innerText = String(v);
+                    cBox.appendChild(d);
+                });
+            }
+            const hBtn = document.getElementById('c21-hit-btn'); if (hBtn) hBtn.disabled = !c21Active || c21Busy;
+            const sBtn = document.getElementById('c21-stand-btn'); if (sBtn) sBtn.disabled = !c21Active || c21Busy;
+            const dBtn = document.getElementById('c21-deal-btn'); if (dBtn) dBtn.disabled = c21Active || c21Busy;
+            const inp = document.getElementById('c21-bet-input'); if (inp) inp.disabled = c21Active || c21Busy;
+        }
+        function c21Start() {
+            if (c21Active || c21Busy) return;
+            if (!gzIsNetworkReady()) { c21SetStatus('ইন্টারনেট সংযোগ নেই 📡', '#ff9900'); return; }
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const betAmt = Number(document.getElementById('c21-bet-input')?.value || 0);
+            const bCents = gzToCents(betAmt);
+            if (!Number.isFinite(betAmt) || bCents < 100) { c21SetStatus('সর্বনিম্ন বেট ১ কয়েন!', '#ff4d5e'); return; }
+            if (gzToCents(currentBalance) < bCents) { c21SetStatus('পর্যাপ্ত ব্যালেন্স নেই! 😢', '#ff4d5e'); return; }
+            const betClean = gzFromCents(bCents);
+            c21Busy = true; c21UpdateUI();
+            db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+                const c = gzToCents(cur || 0); if (c >= bCents) return gzFromCents(c - bCents);
+            }, (err, ok) => {
+                c21Busy = false;
+                if (!ok) { c21SetStatus('পর্যাপ্ত ব্যালেন্স নেই! 😢', '#ff4d5e'); c21UpdateUI(); return; }
+                if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betClean, 'Card 21');
+                c21BetCents = bCents;
+                c21SessionId = db.ref('users/' + currentUser.uid + '/gameSessions').push().key;
+                c21Hand = [gzSecureInt(10) + 2, gzSecureInt(9) + 2];
+                c21Active = true;
+                c21SetStatus('🃏 HIT দিয়ে আরও কার্ড নিন অথবা STAND চাপুন!', '#35efc1');
+                c21UpdateUI();
+            });
+        }
+        function c21Hit() {
+            if (!c21Active || c21Busy) return;
+            const betClean = gzFromCents(c21BetCents);
+            const potWin = gzFromCents(Math.round(c21BetCents * 1.90));
+            let card = gzSecureInt(10) + 2;
+            const curSum = c21Sum(c21Hand);
+            if (curSum + card <= 21 && !gzCanPoolCoverProfit(betClean, potWin)) {
+                card = Math.max(2, 22 - curSum);
+            }
+            c21Hand.push(card);
+            if (c21Sum(c21Hand) > 21) {
+                c21Active = false; c21Busy = true; c21UpdateUI();
+                c21SetStatus('💥 ২১ পার হয়ে গেছে (BUST)! বেট হেরেছেন।', '#ff4d5e');
+                db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+                gzSettleGameRound({ sessionKey: 'card21_' + (c21SessionId || Date.now()), betAmount: betClean, rawWinAmount: 0, creditUserInSettlement: false, gameName: 'Card 21' }, () => { c21Busy = false; c21UpdateUI(); });
+                return;
+            }
+            c21SetStatus('🃏 নতুন কার্ড ' + card + ' এসেছে! আর নেবেন নাকি STAND?', '#ffd23f');
+            c21UpdateUI();
+        }
+        function c21Stand() {
+            if (!c21Active || c21Busy) return;
+            c21Active = false; c21Busy = true; c21UpdateUI();
+            const betClean = gzFromCents(c21BetCents);
+            const potWin = gzFromCents(Math.round(c21BetCents * 1.90));
+            const pSum = c21Sum(c21Hand);
+            const dealerTarget = 16 + gzSecureInt(5); // 16..20
+            let won = (pSum <= 21 && pSum >= dealerTarget);
+            if (won && !gzCanPoolCoverProfit(betClean, potWin)) won = false;
+            db.ref('users/' + currentUser.uid + '/games').transaction(g => (g || 0) + 1).catch(() => {});
+            gzSettleGameRound({ sessionKey: 'card21_' + (c21SessionId || Date.now()), betAmount: betClean, rawWinAmount: won ? potWin : 0, creditUserInSettlement: true, gameName: 'Card 21' }, res => {
+                c21Busy = false;
+                const paid = (res && res.ok) ? gzFromCents(Math.max(0, gzToCents(res.approvedPayout))) : 0;
+                if (won && paid > 0) {
+                    db.ref('users/' + currentUser.uid + '/wins').transaction(w => (w || 0) + 1).catch(() => {});
+                    c21SetStatus('🎉 জয় (' + pSum + ' vs ' + dealerTarget + ')! WIN +' + paid.toFixed(2), '#2ee06a');
+                } else {
+                    c21SetStatus('❌ ডিলার ' + dealerTarget + ' পয়েন্টে জিতেছে — বেট হেরেছেন!', '#ff4d5e');
+                }
+                c21UpdateUI();
+            });
+        }
+
+                    c21UpdateUI();
                 window.addEventListener('DOMContentLoaded', () => {
             renderLobbyCards();
             if (isAviatorOnline()) startAviatorLoopIfOnline(); else setAviatorConnectionUI(false);
