@@ -1648,6 +1648,10 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
               <button type="button" class="gz-tab" data-gz-tab="fav">💚 FAVORITES</button>
               <button type="button" class="gz-tab" data-gz-tab="slots">🎰 SLOTS</button>
             </div>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 10px 0;">
+                <button type="button" class="av-btn" style="background:linear-gradient(135deg,#059669,#10b981);padding:7px 12px;font-size:0.72rem;border-radius:10px;" onclick="gzClaimDailyLoginBonus()">📅 ডেইলি লগইন বোনাস (৳1)</button>
+                <button type="button" class="av-btn" style="background:linear-gradient(135deg,#d97706,#f59e0b);color:#111;padding:7px 12px;font-size:0.72rem;border-radius:10px;font-weight:900;" onclick="gzAutoClaim6AMDepositReward().then(r=>alert(r.ok ? '✅ সকাল ৬টার ৩% বোনাস যোগ হয়েছে: ৳'+r.reward : 'বোনাস এখনো প্রযোজ্য নয় (ন্যূনতম ৳50 ডিপোজিট ও সকাল ৬টা প্রয়োজন)'))">🌅 সকাল ৬টার ডিপোজিট বোনাস (৩%)</button>
+            </div>
             <div style="display:flex;justify-content:center;align-items:center;margin:0 0 12px 0;">
                 <button class="av-btn" id="bonus-btn" type="button" style="display:none!important;background:#8e24aa;padding:7px 18px;font-size:0.75rem;position:relative;white-space:nowrap;box-shadow:0 4px 12px rgba(142,36,170,0.28);">🎁 Bonus <span id="bonus-count-badge" style="display:none;margin-left:4px;background:#ffcc00;color:#111;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:900;">0</span></button>
             </div>
@@ -3317,7 +3321,11 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         }
         function gzGetSortedGames() {
             const counts = gzGetPlayCounts();
-            return GAME_CONFIGS.map((g, idx) => ({ g, idx, plays: Number(counts[g.id]) || 0 }))
+            return GAME_CONFIGS.map((g, idx) => {
+                const fbPlays = Number((gzGameStats && gzGameStats[g.id] && gzGameStats[g.id].plays) || 0);
+                const locPlays = Number(counts[g.id] || 0);
+                return { g, idx, plays: Math.max(fbPlays, locPlays) };
+            })
                 .sort((a, b) => (b.plays !== a.plays) ? (b.plays - a.plays) : (a.idx - b.idx))
                 .map(item => item.g);
         }
@@ -3368,6 +3376,160 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         const auth = firebase.auth();
         const db = firebase.database();
 
+
+
+        // ===== v18: DAILY DEPOSIT CAP (৳1,000), ৳50 BONUS GATE, 6 AM 3% REWARD & ৳1 DAILY LOGIN BONUS =====
+        const GZ_DAILY_DEPOSIT_LIMIT = 1000;
+        const GZ_MIN_DEPOSIT_FOR_BONUS = 50;
+        const GZ_DEPOSIT_REWARD_RATE = 0.03; // ৳30 per ৳1,000
+        const GZ_DAILY_LOGIN_BONUS = 1;
+
+        function gzGetDhakaNowParts(nowMs) {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Dhaka',
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', hour12: false
+            }).formatToParts(new Date(nowMs || Date.now()));
+            const get = t => (parts.find(p => p.type === t) || {}).value || '00';
+            return {
+                dateKey: `${get('year')}-${get('month')}-${get('day')}`,
+                hour: Number(get('hour')),
+                minute: Number(get('minute'))
+            };
+        }
+
+        function gzGetBonusCycleKey(nowMs) {
+            // Cycle rolls over every day at 06:00 AM Asia/Dhaka
+            const shiftedMs = (nowMs || Date.now()) - (6 * 60 * 60 * 1000);
+            return gzGetDhakaNowParts(shiftedMs).dateKey;
+        }
+
+        function gzHasMinDepositForBonus(userData) {
+            const u = userData || {};
+            const totalApproved = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+            return totalApproved >= GZ_MIN_DEPOSIT_FOR_BONUS;
+        }
+
+        async function gzClaimDailyLoginBonus() {
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const nowMs = (typeof getAviatorServerNow === 'function' ? getAviatorServerNow() : Date.now());
+            const dateKey = gzGetDhakaNowParts(nowMs).dateKey;
+            const userRef = db.ref('users/' + currentUser.uid);
+            try {
+                let outcome = { ok: false, msg: '' };
+                const tx = await userRef.transaction(function(u) {
+                    if (!u) return u;
+                    const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                    if (totalDep < GZ_MIN_DEPOSIT_FOR_BONUS) {
+                        outcome = { ok: false, msg: 'বোনাস নিতে কমপক্ষে ৳50 ডিপোজিট করতে হবে!' };
+                        return; // abort
+                    }
+                    const dl = u.dailyLoginBonus || {};
+                    if (dl.lastClaimDate === dateKey) {
+                        outcome = { ok: false, msg: 'আজকের ৳1 লগইন বোনাস ইতিমধ্যেই নিয়েছেন।' };
+                        return; // abort
+                    }
+                    u.balance = gzFromCents(Math.max(0, gzToCents(u.balance || 0)) + gzToCents(GZ_DAILY_LOGIN_BONUS));
+                    u.dailyLoginBonus = { lastClaimDate: dateKey, totalClaimed: gzFromCents(gzToCents(dl.totalClaimed || 0) + gzToCents(GZ_DAILY_LOGIN_BONUS)), updatedAt: nowMs };
+                    outcome = { ok: true, msg: '✅ আজকের ৳1 লগইন বোনাস ব্যালেন্সে যোগ হয়েছে!' };
+                    return u;
+                });
+                alert(outcome.msg || (tx.committed ? '✅ বোনাস যোগ হয়েছে!' : 'বোনাস নেওয়া যায়নি।'));
+            } catch (e) {
+                alert('ত্রুটি: ' + (e.message || e));
+            }
+        }
+
+        async function gzAutoClaim6AMDepositReward() {
+            if (!currentUser) return { ok: false, reason: 'no_user' };
+            const nowMs = (typeof getAviatorServerNow === 'function' ? getAviatorServerNow() : Date.now());
+            const cycleKey = gzGetBonusCycleKey(nowMs);
+            const parts = gzGetDhakaNowParts(nowMs);
+            if (parts.hour < 6) return { ok: false, reason: 'before_6am' };
+
+            const userRef = db.ref('users/' + currentUser.uid);
+            let rewardAdded = 0;
+            const tx = await userRef.transaction(function(u) {
+                if (!u) return u;
+                const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                if (totalDep < GZ_MIN_DEPOSIT_FOR_BONUS) return;
+                const rLog = u.dailyDepositReward || {};
+                if (rLog.lastCycleKey === cycleKey) return; // already claimed today after 6 AM
+                const rewardCents = Math.round(gzToCents(totalDep) * GZ_DEPOSIT_REWARD_RATE);
+                if (rewardCents <= 0) return;
+                rewardAdded = gzFromCents(rewardCents);
+                u.balance = gzFromCents(Math.max(0, gzToCents(u.balance || 0)) + rewardCents);
+                u.dailyDepositReward = {
+                    lastCycleKey: cycleKey,
+                    lastReward: rewardAdded,
+                    totalRewarded: gzFromCents(gzToCents(rLog.totalRewarded || 0) + rewardCents),
+                    updatedAt: nowMs
+                };
+                return u;
+            });
+            return { ok: !!tx.committed, reward: rewardAdded, cycleKey: cycleKey };
+        }
+
+        // ===== SINGLE SHARED PRIZE POOL + PER-GAME PLAY/BET/WIN ACCOUNTING (v17) =====
+        let gzGameStats = {};
+        db.ref('gameStats').on('value', function(snap) {
+            const val = snap.val();
+            gzGameStats = (val && typeof val === 'object') ? val : {};
+        }, function() {});
+
+        function gzNormalizeGameId(gameNameOrId) {
+            const raw = String(gameNameOrId || 'general').toLowerCase().trim();
+            const map = {
+                'aviator': 'aviator', 'boxing king': 'boxing-king', 'boxing-king': 'boxing-king',
+                'flag king': 'flag-king', 'flag-king': 'flag-king', 'color gems': 'color-gems', 'color-gems': 'color-gems',
+                'mines gold': 'mines-gold', 'tower climb': 'tower-climb', 'dice royale': 'dice-royale',
+                'plinko drop': 'plinko-drop', 'penalty shootout': 'penalty-shootout', 'penalty': 'penalty-shootout',
+                'coin flip': 'coin-flip', 'crash mini': 'crash-mini', 'hi-lo card': 'hi-lo-card',
+                'lucky wheel': 'lucky-wheel', 'keno': 'keno-lucky', 'keno-lucky': 'keno-lucky',
+                'crash gun': 'crash-gun', 'dragon vs tiger': 'dragon-tiger', 'lucky box': 'lucky-box',
+                'spin 8': 'spin-eight', 'limbo rocket': 'limbo-rocket', 'number guess': 'number-guess',
+                'fruit rush': 'fruit-rush', 'virtual cricket': 'virtual-cricket', 'card 21': 'card-21',
+                'red vs blue': 'red-blue', 'red-blue': 'red-blue'
+            };
+            return map[raw] || raw.replace(/[^a-z0-9_-]/g, '_') || 'general';
+        }
+
+        function gzRecordGameStats(gameNameOrId, betAmount, payoutAmount, isWin) {
+            try {
+                const gid = gzNormalizeGameId(gameNameOrId);
+                const betC = Math.max(0, gzToCents(betAmount || 0));
+                const payC = Math.max(0, gzToCents(payoutAmount || 0));
+                const lossC = Math.max(0, betC - payC);
+
+                db.ref('gameStats/' + gid).transaction(function(st) {
+                    const cur = (st && typeof st === 'object') ? Object.assign({}, st) : {};
+                    cur.plays = (Number(cur.plays) || 0) + 1;
+                    cur.wins = (Number(cur.wins) || 0) + (isWin ? 1 : 0);
+                    cur.betVolume = gzFromCents(Math.max(0, gzToCents(cur.betVolume || 0)) + betC);
+                    cur.payoutVolume = gzFromCents(Math.max(0, gzToCents(cur.payoutVolume || 0)) + payC);
+                    cur.netLoss = gzFromCents(Math.max(0, gzToCents(cur.netLoss || 0)) + lossC);
+                    cur.updatedAt = Date.now();
+                    return cur;
+                }).catch(function() {});
+
+                if (currentUser && currentUser.uid) {
+                    db.ref('users/' + currentUser.uid + '/gameStats/' + gid).transaction(function(st) {
+                        const cur = (st && typeof st === 'object') ? Object.assign({}, st) : {};
+                        cur.plays = (Number(cur.plays) || 0) + 1;
+                        cur.wins = (Number(cur.wins) || 0) + (isWin ? 1 : 0);
+                        cur.betVolume = gzFromCents(Math.max(0, gzToCents(cur.betVolume || 0)) + betC);
+                        cur.payoutVolume = gzFromCents(Math.max(0, gzToCents(cur.payoutVolume || 0)) + payC);
+                        cur.updatedAt = Date.now();
+                        return cur;
+                    }).catch(function() {});
+                }
+
+                const counts = gzGetPlayCounts();
+                counts[gid] = (Number(counts[gid]) || 0) + 1;
+                localStorage.setItem(GZ_PLAY_COUNTS_KEY, JSON.stringify(counts));
+            } catch (e) {}
+        }
+
         // ===== SHARED PRIZE POOL & 1% COMMISSION ENGINE (100% CLOSED-LOOP CENTS CONSERVATION) =====
         let gzSharedPool = { availableBalance: 0, companyProfit: 0 };
 
@@ -3405,6 +3567,33 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             return Promise.resolve(false);
         }
 
+        // Dynamic RTP & Anti-Drain Pool Guard (v15)
+        // 1. Per-round drain cap: no single player/round can drain more than 12% of Shared Pool
+        //    (and never more than 3x of their own bet profit).
+        // 2. Dynamic RTP curve: fluctuates smoothly around ~92%-96% (with occasional 88%-99% swings)
+        //    based on round seed + pool health so neither easy wins nor instant drain happens.
+        let gzDynamicRtpCache = { bucket: -1, value: 0.94 };
+        function gzGetDynamicRtp() {
+            const now = (typeof aviatorServerTimeOffset === 'number' ? Date.now() + aviatorServerTimeOffset : Date.now());
+            const bucket = Math.floor(now / 15000); // updates every 15s
+            if (gzDynamicRtpCache.bucket === bucket) return gzDynamicRtpCache.value;
+            const poolAvail = Math.max(0, Number(gzSharedPool.availableBalance || 0));
+            const healthBias = poolAvail < 50 ? -0.04 : (poolAvail > 1000 ? 0.03 : 0.0);
+            const r1 = (typeof gzSecureRandom === 'function') ? gzSecureRandom() : Math.random();
+            const r2 = (typeof gzSecureRandom === 'function') ? gzSecureRandom() : Math.random();
+            const wave = ((r1 + r2) / 2 - 0.5) * 0.10; // -0.05 to +0.05
+            const rtp = Math.max(0.86, Math.min(0.99, Number((0.93 + healthBias + wave).toFixed(3))));
+            gzDynamicRtpCache = { bucket: bucket, value: rtp };
+            return rtp;
+        }
+
+        function gzGetRoundDrainCapCents(betCents, availPoolCents) {
+            if (availPoolCents <= 0) return 0;
+            const poolSliceCap = Math.floor(availPoolCents * 0.12); // max 12% of pool in one round
+            const betProfitCap = Math.max(0, betCents * 3);         // max 3x bet as net profit
+            return Math.max(0, Math.min(poolSliceCap, betProfitCap || poolSliceCap));
+        }
+
         function gzCanPoolCoverProfit(betAmount, rawWinAmount) {
             const betCents = Math.max(0, gzToCents(betAmount || 0));
             const winCents = Math.max(0, gzToCents(rawWinAmount || 0));
@@ -3412,6 +3601,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const neededProfitCents = winCents - betCents;
             const availPoolCents = Math.max(0, gzToCents(gzSharedPool.availableBalance || 0));
             if (availPoolCents <= 0 || neededProfitCents <= 0) return false;
+            const drainCapCents = gzGetRoundDrainCapCents(betCents, availPoolCents);
+            if (neededProfitCents > drainCapCents) return false;
             return availPoolCents >= neededProfitCents;
         }
 
@@ -3540,8 +3731,11 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
                     if (payoutCents > betCents) {
                         const neededProfitCents = payoutCents - betCents;
-                        if (availCents < neededProfitCents) {
-                            // Prize Pool cannot cover the net profit -> payout rejected (0), full bet becomes net loss
+                        const sliceCap = Math.floor(availCents * 0.12);
+                        const betCap = betCents > 0 ? betCents * 3 : sliceCap;
+                        const maxAllowedProfit = Math.min(sliceCap, betCap);
+                        if (availCents < neededProfitCents || neededProfitCents > maxAllowedProfit) {
+                            // Anti-drain guard: cap/reject drain if it exceeds pool health or per-round cap
                             payoutCents = 0;
                             covered = false;
                         }
@@ -3655,6 +3849,10 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     gzEnqueueSettlementRetry(item);
                     if (typeof onComplete === 'function') onComplete({ ok: false, approvedPayout: 0, poolCovered: false });
                     return;
+                }
+                if (res && res.ok) {
+                    const paidC = gzToCents(res.approvedPayout || 0);
+                    gzRecordGameStats(item.gameName, item.betAmount, res.approvedPayout, paidC > item.betAmount * 100);
                 }
                 if (typeof onComplete === 'function') onComplete(res);
             });
@@ -5415,12 +5613,13 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     liveTotalBet = Math.max(liveTotalBet, Number(activeBet));
                 }
                 const availNow = Math.max(0, Number(gzSharedPool.availableBalance || 0));
-                let poolCrashMult = targetCrashPoint;
+                const dynRtp = gzGetDynamicRtp();
+                let poolCrashMult = Number((targetCrashPoint * dynRtp).toFixed(2));
                 if (availNow <= 0) {
                     poolCrashMult = 1.00;
                 } else if (liveTotalBet > 0) {
-                    // Maximum multiplier where net profit `(mult - 1) * bet` is covered by availNow
-                    const maxProfitMult = 1.00 + (availNow / liveTotalBet);
+                    const safeProfitBudget = Math.min(availNow * 0.12, liveTotalBet * 3);
+                    const maxProfitMult = 1.00 + (safeProfitBudget / liveTotalBet);
                     poolCrashMult = Math.min(poolCrashMult, Math.max(1.00, Number((Math.floor(maxProfitMult * 100) / 100).toFixed(2))));
                 }
                 currentLocalMult = Math.min(calculatedMult, poolCrashMult);
