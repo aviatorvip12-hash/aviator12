@@ -1648,13 +1648,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
               <button type="button" class="gz-tab" data-gz-tab="fav">💚 FAVORITES</button>
               <button type="button" class="gz-tab" data-gz-tab="slots">🎰 SLOTS</button>
             </div>
-            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 10px 0;">
-                <button type="button" class="av-btn" style="background:linear-gradient(135deg,#059669,#10b981);padding:7px 12px;font-size:0.72rem;border-radius:10px;" onclick="gzClaimDailyLoginBonus()">📅 ডেইলি লগইন বোনাস (৳1)</button>
-                <button type="button" class="av-btn" style="background:linear-gradient(135deg,#d97706,#f59e0b);color:#111;padding:7px 12px;font-size:0.72rem;border-radius:10px;font-weight:900;" onclick="gzAutoClaim6AMDepositReward().then(r=>alert(r.ok ? '✅ সকাল ৬টার ৩% বোনাস যোগ হয়েছে: ৳'+r.reward : 'বোনাস এখনো প্রযোজ্য নয় (ন্যূনতম ৳50 ডিপোজিট ও সকাল ৬টা প্রয়োজন)'))">🌅 সকাল ৬টার ডিপোজিট বোনাস (৩%)</button>
-            </div>
-            <div style="display:flex;justify-content:center;align-items:center;margin:0 0 12px 0;">
-                <button class="av-btn" id="bonus-btn" type="button" style="display:none!important;background:#8e24aa;padding:7px 18px;font-size:0.75rem;position:relative;white-space:nowrap;box-shadow:0 4px 12px rgba(142,36,170,0.28);">🎁 Bonus <span id="bonus-count-badge" style="display:none;margin-left:4px;background:#ffcc00;color:#111;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:900;">0</span></button>
-            </div>
+
+            <!-- Bonus button moved inside Member Panel -->
 
             <div class="category-bar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
                 <div class="category-badge">🔥 HOT GAMES</div>
@@ -2944,35 +2939,44 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
       }
     </style>
 
-    <!-- VIRTUAL CRICKET SCREEN -->
+    <!-- VIRTUAL CRICKET SCREEN (v21: Exchange-style Back/Lay, No/Yes, Exposure, Ball Running/Suspend) -->
     <div class="page-screen" id="virtual-cricket-screen">
-      <div class="pvc-shell">
+      <div class="pvc-shell" id="pvc-shell">
         <div class="pvc-top-bar">
           <button type="button" class="pvc-bets-btn" onclick="pvcShowBookings()">📋 বুকিং (<span id="pvc-b-cnt">0</span>)</button>
           <div class="pvc-wallet-box">
-            <div>ব্যালেন্স: 🪙 <b id="pvc-bal">0.00</b></div>
-            <div>চলমান বাজি: <span id="pvc-exp">0.00</span></div>
+            <div>Main: 🪙 <b id="pvc-bal">0.00</b></div>
+            <div>Exposure: <span id="pvc-exp">0.00</span></div>
           </div>
         </div>
 
         <div class="pvc-hdr">
-          <span class="pvc-hdr-title">🏏 ভার্চুয়াল ক্রিকেট (Live)</span>
-          <select id="pvc-fmt-select" class="pvc-fmt-sel" onchange="pvcChangeFormat(this.value)">
-            <option value="6" selected>৬ ওভার</option>
-            <option value="10">১০ ওভার</option>
-            <option value="15">১৫ ওভার</option>
-            <option value="20">২০ ওভার</option>
-          </select>
+          <span class="pvc-hdr-title">🏏 Premium Virtual Cricket</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span id="pvc-lock-pill" style="background:#065f46;color:#6ee7b7;border:1px solid #34d399;border-radius:999px;padding:2px 8px;font-size:0.68rem;font-weight:900;">OPEN</span>
+            <select id="pvc-fmt-select" class="pvc-fmt-sel" onchange="pvcChangeFormat(this.value)">
+              <option value="6" selected>৬ ওভার</option>
+              <option value="10">১০ ওভার</option>
+              <option value="15">১৫ ওভার</option>
+              <option value="20">২০ ওভার</option>
+            </select>
+          </div>
         </div>
 
         <div class="pvc-scoreboard">
           <div class="pvc-sb-row">
             <div class="pvc-team"><span class="pvc-jersey">👕</span><span id="pvc-name-a">DHAKA (V)</span></div>
-            <div><span class="pvc-score" id="pvc-score-a">0/0</span><span class="pvc-over" id="pvc-over-a">0.0 /6</span></div>
+            <div><span class="pvc-score" id="pvc-score-a">0/0</span><span class="pvc-over" id="pvc-over-a">0.0 /6 Ovs</span></div>
           </div>
-          <div class="pvc-sb-row" style="margin-bottom:4px;">
+          <div class="pvc-sb-row" style="margin-bottom:6px;">
             <div class="pvc-team"><span class="pvc-jersey b">👕</span><span id="pvc-name-b">CHITTAGONG (V)</span></div>
-            <div><span class="pvc-score" id="pvc-score-b">52/4</span><span class="pvc-over" id="pvc-over-b">6.0 /6</span></div>
+            <div><span class="pvc-score" id="pvc-score-b">52/4</span><span class="pvc-over" id="pvc-over-b">6.0 /6 Ovs</span></div>
+          </div>
+          <div id="pvc-chase-line" style="font-size:0.74rem;color:#fde047;font-weight:800;margin-bottom:6px;">টার্গেট: 53 • RRR: 8.83 • ফেজ: Powerplay</div>
+          <div style="display:grid;grid-template-columns:1fr 42px 30px 30px;gap:4px;font-size:0.72rem;background:rgba(0,0,0,0.32);padding:6px 8px;border-radius:9px;margin-bottom:6px;color:#e2e8f0;">
+            <b>Batter</b><b>R (B)</b><b>4s</b><b>6s</b>
+            <span id="pvc-bat1-name">🏏 N. Shanto*</span><span id="pvc-bat1-stat">0 (0)</span><span id="pvc-bat1-4">0</span><span id="pvc-bat1-6">0</span>
+            <span id="pvc-bat2-name">T. Hasan</span><span id="pvc-bat2-stat">0 (0)</span><span id="pvc-bat2-4">0</span><span id="pvc-bat2-6">0</span>
           </div>
           <div class="pvc-win-bar"><div class="pvc-win-fill" id="pvc-win-fill" style="width:50%;"></div></div>
           <div class="pvc-win-txt">
@@ -2980,28 +2984,29 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             <span id="pvc-pct-b-lbl">CHITTAGONG (V) 50%</span>
           </div>
           <div class="pvc-balls-strip" id="pvc-balls-strip"></div>
+          <div id="pvc-comm-line" style="margin-top:6px;font-size:0.74rem;color:#a7f3d0;font-weight:700;">🎙️ ম্যাচ শুরু হচ্ছে...</div>
         </div>
 
         <div class="pvc-tabs">
-          <div class="pvc-tab active" id="pvc-tab-all" onclick="pvcSetTab('all')">সবগুলো</div>
-          <div class="pvc-tab" id="pvc-tab-runs" onclick="pvcSetTab('runs')">ওভার রান</div>
-          <div class="pvc-tab" id="pvc-tab-batsman" onclick="pvcSetTab('batsman')">ব্যাটসম্যান</div>
-          <div class="pvc-tab" id="pvc-tab-delivery" onclick="pvcSetTab('delivery')">পরের বল</div>
+          <div class="pvc-tab active" id="pvc-tab-all" onclick="pvcSetTab('all')">All</div>
+          <div class="pvc-tab" id="pvc-tab-runs" onclick="pvcSetTab('runs')">Fancy (No/Yes)</div>
+          <div class="pvc-tab" id="pvc-tab-batsman" onclick="pvcSetTab('batsman')">Match Odds</div>
+          <div class="pvc-tab" id="pvc-tab-delivery" onclick="pvcSetTab('delivery')">Delivery</div>
         </div>
 
-        <div class="pvc-status" id="pvc-status">খেলা স্বয়ংক্রিয়ভাবে চলছে — যেকোনো অপশনে ক্লিক করে বুকিং দিন!</div>
-        <div id="pvc-markets"></div>
+        <div class="pvc-status" id="pvc-status">Back/Lay ও No/Yes মার্কেটে বুকিং দিন — বল চলাকালীন মার্কেট লক হবে।</div>
+        <div id="pvc-markets" style="padding:0 10px 16px;"></div>
       </div>
 
       <div class="pvc-slip" id="pvc-slip">
         <div class="pvc-slip-inner">
           <div class="pvc-slip-info">
             <b id="pvc-slip-name">Selection</b>
-            <span id="pvc-slip-odd">গুণক: 1.85x</span>
+            <span id="pvc-slip-odd">BACK • 1.85x</span>
           </div>
           <input type="number" class="pvc-slip-in" id="pvc-slip-stake" value="10" min="1" step="1">
           <button type="button" class="pvc-slip-btn" onclick="pvcPlaceBet()">বুকিং দিন</button>
-          <button type="button" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:10px 8px;font-weight:900;cursor:pointer;" onclick="document.getElementById('pvc-slip')?.classList.remove('open')">✕</button>
+          <button type="button" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:10px 8px;font-weight:900;cursor:pointer;" onclick="pvcCloseSlip()">✕</button>
         </div>
       </div>
     </div>
@@ -3378,11 +3383,85 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
 
 
-        // ===== v18: DAILY DEPOSIT CAP (৳1,000), ৳50 BONUS GATE, 6 AM 3% REWARD & ৳1 DAILY LOGIN BONUS =====
+        // ===== v19: DAILY DEPOSIT CAP (৳1,000), CONFIGURABLE MIN DEPOSIT GATE, 6 AM 3% REWARD & ৳4 DAILY LOGIN BONUS =====
         const GZ_DAILY_DEPOSIT_LIMIT = 1000;
-        const GZ_MIN_DEPOSIT_FOR_BONUS = 50;
+        let GZ_MIN_DEPOSIT_FOR_BONUS = 50;
         const GZ_DEPOSIT_REWARD_RATE = 0.03; // ৳30 per ৳1,000
-        const GZ_DAILY_LOGIN_BONUS = 1;
+        const GZ_DAILY_LOGIN_BONUS = 4;
+
+        db.ref('config/bonusMinDeposit').on('value', function(snap) {
+            const v = Number(snap.val());
+            if (Number.isFinite(v) && v >= 0) GZ_MIN_DEPOSIT_FOR_BONUS = v;
+            if (typeof gzRenderBonusModal === 'function') gzRenderBonusModal();
+        }, function() {});
+
+        function gzOpenBonusModal() {
+            const m = document.getElementById('gz-bonus-modal');
+            if (m) { m.classList.remove('hidden'); gzRenderBonusModal(); }
+        }
+        function gzCloseBonusModal() {
+            const m = document.getElementById('gz-bonus-modal');
+            if (m) m.classList.add('hidden');
+        }
+        function gzRenderBonusModal() {
+            const minDep = Number(GZ_MIN_DEPOSIT_FOR_BONUS || 50);
+            const elMin = document.getElementById('gz-bonus-min-dep-text');
+            if (elMin) elMin.textContent = '৳' + minDep;
+            const listEl = document.getElementById('gz-custom-bonus-list');
+            if (!listEl || !currentUser) return;
+            db.ref('users/' + currentUser.uid).once('value').then(function(snap) {
+                const u = snap.val() || {};
+                const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                const elUserDep = document.getElementById('gz-bonus-user-dep');
+                if (elUserDep) elUserDep.textContent = '৳' + totalDep.toFixed(2);
+                const nowMs = (typeof getAviatorServerNow === 'function' ? getAviatorServerNow() : Date.now());
+                const bonuses = u.bonuses || {};
+                const pending = Object.entries(bonuses).filter(([, b]) => b && b.status === 'pending' && (!b.expiresAt || Number(b.expiresAt) > nowMs));
+                const badge = document.getElementById('bonus-count-badge');
+                const totalCount = pending.length + 1; // +1 for Daily Login ৳4 (3% auto-claims at 6 AM)
+                if (badge) { badge.style.display = 'inline-block'; badge.textContent = String(totalCount); }
+                if (!pending.length) {
+                    listEl.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;text-align:center;padding:8px;">কোনো অতিরিক্ত অ্যাডমিন বোনাস নেই।</div>';
+                    return;
+                }
+                listEl.innerHTML = pending.map(([bid, b]) => {
+                    const reqDep = (b.minDepositRequired !== undefined && b.minDepositRequired !== null && Number.isFinite(Number(b.minDepositRequired))) ? Number(b.minDepositRequired) : minDep;
+                    const amt = Number(b.amount || 0).toFixed(2);
+                    return `<div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,204,0,0.3);border-radius:12px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <div>
+                            <div style="font-weight:800;font-size:0.86rem;color:#ffd23f;">${String(b.title || 'Bonus')}</div>
+                            <div style="font-size:0.74rem;color:#cbd5e1;">পরিমাণ: <b>৳${amt}</b> • শর্ত: সর্বনিম্ন ৳${reqDep} ডিপোজিট</div>
+                        </div>
+                        <button type="button" class="av-btn" style="background:linear-gradient(135deg,#059669,#10b981);padding:7px 12px;font-weight:900;border-radius:10px;" onclick="gzClaimCustomBonus('${bid}')">Claim</button>
+                    </div>`;
+                }).join('');
+            }).catch(function() {});
+        }
+        async function gzClaimCustomBonus(bonusId) {
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const userRef = db.ref('users/' + currentUser.uid);
+            let outcome = { ok: false, msg: '' };
+            await userRef.transaction(function(u) {
+                if (!u || !u.bonuses || !u.bonuses[bonusId]) return;
+                const b = u.bonuses[bonusId];
+                if (b.status !== 'pending') return;
+                const minDep = (b.minDepositRequired !== undefined && b.minDepositRequired !== null && Number.isFinite(Number(b.minDepositRequired))) ? Number(b.minDepositRequired) : Number(GZ_MIN_DEPOSIT_FOR_BONUS || 50);
+                const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                if (totalDep < minDep) {
+                    outcome = { ok: false, msg: 'এই বোনাস ক্লেইম করতে সর্বনিম্ন ৳' + minDep + ' ডিপোজিট করতে হবে!' };
+                    return;
+                }
+                const amtCents = gzToCents(b.amount || 0);
+                u.balance = gzFromCents(Math.max(0, gzToCents(u.balance || 0)) + amtCents);
+                b.status = 'claimed';
+                b.claimedAt = Date.now();
+                u.bonuses[bonusId] = b;
+                outcome = { ok: true, msg: '✅ বোনাস ৳' + gzFromCents(amtCents).toFixed(2) + ' আপনার মেইন ব্যালেন্সে যোগ হয়েছে!' };
+                return u;
+            });
+            alert(outcome.msg || 'বোনাস ক্লেইম করা যায়নি।');
+            gzRenderBonusModal();
+        }
 
         function gzGetDhakaNowParts(nowMs) {
             const parts = new Intl.DateTimeFormat('en-CA', {
@@ -3421,17 +3500,17 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     if (!u) return u;
                     const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
                     if (totalDep < GZ_MIN_DEPOSIT_FOR_BONUS) {
-                        outcome = { ok: false, msg: 'বোনাস নিতে কমপক্ষে ৳50 ডিপোজিট করতে হবে!' };
+                        outcome = { ok: false, msg: 'এই বোনাস নিতে সর্বনিম্ন ৳' + GZ_MIN_DEPOSIT_FOR_BONUS + ' ডিপোজিট করতে হবে!' };
                         return; // abort
                     }
                     const dl = u.dailyLoginBonus || {};
                     if (dl.lastClaimDate === dateKey) {
-                        outcome = { ok: false, msg: 'আজকের ৳1 লগইন বোনাস ইতিমধ্যেই নিয়েছেন।' };
+                        outcome = { ok: false, msg: 'আজকের ৳4 লগইন বোনাস ইতিমধ্যেই নিয়েছেন।' };
                         return; // abort
                     }
                     u.balance = gzFromCents(Math.max(0, gzToCents(u.balance || 0)) + gzToCents(GZ_DAILY_LOGIN_BONUS));
                     u.dailyLoginBonus = { lastClaimDate: dateKey, totalClaimed: gzFromCents(gzToCents(dl.totalClaimed || 0) + gzToCents(GZ_DAILY_LOGIN_BONUS)), updatedAt: nowMs };
-                    outcome = { ok: true, msg: '✅ আজকের ৳1 লগইন বোনাস ব্যালেন্সে যোগ হয়েছে!' };
+                    outcome = { ok: true, msg: '✅ আজকের ৳4 লগইন বোনাস ব্যালেন্সে যোগ হয়েছে!' };
                     return u;
                 });
                 alert(outcome.msg || (tx.committed ? '✅ বোনাস যোগ হয়েছে!' : 'বোনাস নেওয়া যায়নি।'));
@@ -3452,7 +3531,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const tx = await userRef.transaction(function(u) {
                 if (!u) return u;
                 const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
-                if (totalDep < GZ_MIN_DEPOSIT_FOR_BONUS) return;
+                if (totalDep <= 0) return;
                 const rLog = u.dailyDepositReward || {};
                 if (rLog.lastCycleKey === cycleKey) return; // already claimed today after 6 AM
                 const rewardCents = Math.round(gzToCents(totalDep) * GZ_DEPOSIT_REWARD_RATE);
@@ -4289,9 +4368,9 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 depositMsg.innerText = "Minimum Deposit ৳50। ৫০ টাকার কম Deposit করা যাবে না।";
                 return;
             }
-            if (!trxId) {
+            if (!trxId || trxId.length < 10) {
                 depositMsg.style.color = "#ef9a9a";
-                depositMsg.innerText = "ট্রানজেকশন আইডি (TrxID) প্রদান করুন।";
+                depositMsg.innerText = "সঠিক ট্রানজেকশন আইডি (TrxID) কমপক্ষে ১০ অক্ষরের হতে হবে।";
                 return;
             }
 
@@ -5068,6 +5147,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     }
                 });
                 watchAviatorBetState(user);
+                if (typeof gzAutoClaim6AMDepositReward === 'function') setTimeout(() => gzAutoClaim6AMDepositReward().catch(()=>{}), 2500);
                 if (typeof gzRecoverUnsettledAviatorBets === 'function') setTimeout(() => gzRecoverUnsettledAviatorBets(user), 1200);
                 setTimeout(gzFlushPendingLossQueue, 1500);
                 if (window.gzWatchWallets) window.gzWatchWallets(user);
@@ -10010,5 +10090,428 @@ function rbLockAndSpin(){
 })();
 </script>
 
+
+    <!-- BONUS MODAL (v19: Daily Login ৳4, Next-Day 3% Deposit Reward, Admin Custom Bonuses) -->
+    <div class="av-modal-overlay hidden" id="gz-bonus-modal">
+      <div class="wd-card" style="max-width:420px;width:92%;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#1c1760,#0d0a33);border:2px solid #ffcc00;color:#fff;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:linear-gradient(90deg,#8a3dff,#5b2bd6);">
+          <h2 style="margin:0;font-size:1.1rem;font-weight:900;">🎁 বোনাস বক্স (Bonus Center)</h2>
+          <button type="button" onclick="gzCloseBonusModal()" style="width:32px;height:32px;border-radius:50%;border:1px solid #fff5;background:#0004;color:#fff;font-size:1rem;cursor:pointer;">✕</button>
+        </div>
+        <div style="padding:14px;max-height:76vh;overflow-y:auto;">
+          <div style="background:rgba(255,204,0,0.1);border:1px dashed #ffcc00;border-radius:12px;padding:9px 12px;font-size:0.78rem;margin-bottom:12px;">
+            <div>সর্বনিম্ন ডিপোজিট শর্ত: <b id="gz-bonus-min-dep-text" style="color:#ffd23f;">৳50</b></div>
+            <div>আপনার মোট ডিপোজিট: <b id="gz-bonus-user-dep" style="color:#35efc1;">৳0.00</b></div>
+          </div>
+
+          <div style="background:rgba(16,185,129,0.12);border:1px solid #10b981;border-radius:14px;padding:11px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div style="font-weight:900;font-size:0.9rem;color:#6ee7b7;">📅 ডেইলি লগইন বোনাস</div>
+              <div style="font-size:0.74rem;color:#d1fae5;">প্রতিদিন ৳4 বোনাস (সর্বনিম্ন ডিপোজিট শর্ত প্রযোজ্য)</div>
+            </div>
+            <button type="button" class="av-btn" style="background:linear-gradient(135deg,#059669,#10b981);padding:8px 14px;font-weight:900;border-radius:10px;" onclick="gzClaimDailyLoginBonus()">Claim ৳4</button>
+          </div>
+
+
+
+          <div style="font-size:0.82rem;font-weight:800;color:#ffd23f;margin-bottom:6px;">অ্যাডমিন থেকে প্রাপ্ত বোনাস</div>
+          <div id="gz-custom-bonus-list"><div style="font-size:0.78rem;color:#94a3b8;text-align:center;padding:8px;">লোড হচ্ছে...</div></div>
+        </div>
+      </div>
+    </div>
+<script>
+
+// ===== PREMIUM VIRTUAL CRICKET ENGINE (v22: Fixed LAY Liability, Persistent Bookings, Clean Timers) =====
+(function(){
+  const PVC_STORE_KEY = 'gz_pvc_state_v22';
+  const PVC_MAX_EXPOSURE = 5000;
+  const PVC_MAX_LAY_ODD = 6.0;
+  const PVC_STATE = {
+    oversLimit: 6,
+    ball: 0,
+    runs: 0,
+    wickets: 0,
+    target: 53,
+    teamA: 'DHAKA (V)',
+    teamB: 'CHITTAGONG (V)',
+    balls: [],
+    batters: [
+      { name: 'N. Shanto', r: 0, b: 0, f4: 0, s6: 0 },
+      { name: 'T. Hasan', r: 0, b: 0, f4: 0, s6: 0 }
+    ],
+    tab: 'all',
+    locked: false,
+    slip: null,
+    bookings: [],
+    exposure: 0,
+    timer: null,
+    roundSeq: 1
+  };
+
+  function pvcFmt(n){ return Number(n||0).toFixed(2); }
+  function pvcToCents(n){ return (typeof gzToCents === 'function') ? gzToCents(n) : Math.round((Number(n)||0)*100); }
+  function pvcFromCents(c){ return (typeof gzFromCents === 'function') ? gzFromCents(c) : Number((Number(c)||0)/100); }
+
+  function pvcCalcLiability(side, stake, odd){
+    const s = Math.max(0, Number(stake)||0);
+    const o = Math.max(1.01, Number(odd)||1.01);
+    if (side === 'LAY'){
+      return pvcFromCents(Math.round(pvcToCents(s) * (o - 1)));
+    }
+    return pvcFromCents(pvcToCents(s));
+  }
+
+  function pvcRecalcExposure(){
+    let expC = 0;
+    PVC_STATE.bookings.forEach(b => {
+      if (b && b.status === 'pending'){
+        const hold = (b.liability !== undefined && Number.isFinite(Number(b.liability))) ? Number(b.liability) : Number(b.stake||0);
+        expC += pvcToCents(hold);
+      }
+    });
+    PVC_STATE.exposure = pvcFromCents(expC);
+  }
+
+  function pvcSaveState(){
+    try {
+      localStorage.setItem(PVC_STORE_KEY, JSON.stringify({
+        oversLimit: PVC_STATE.oversLimit,
+        ball: PVC_STATE.ball,
+        runs: PVC_STATE.runs,
+        wickets: PVC_STATE.wickets,
+        target: PVC_STATE.target,
+        balls: PVC_STATE.balls.slice(-24),
+        batters: PVC_STATE.batters,
+        bookings: PVC_STATE.bookings.slice(-30),
+        roundSeq: PVC_STATE.roundSeq
+      }));
+    } catch (e) {}
+  }
+
+  function pvcLoadState(){
+    try {
+      const raw = localStorage.getItem(PVC_STORE_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return;
+      if (Number(d.oversLimit) >= 6) PVC_STATE.oversLimit = Number(d.oversLimit);
+      if (Number.isFinite(Number(d.ball))) PVC_STATE.ball = Number(d.ball);
+      if (Number.isFinite(Number(d.runs))) PVC_STATE.runs = Number(d.runs);
+      if (Number.isFinite(Number(d.wickets))) PVC_STATE.wickets = Number(d.wickets);
+      if (Number.isFinite(Number(d.target))) PVC_STATE.target = Number(d.target);
+      if (Array.isArray(d.balls)) PVC_STATE.balls = d.balls;
+      if (Array.isArray(d.batters) && d.batters.length === 2) PVC_STATE.batters = d.batters;
+      if (Array.isArray(d.bookings)) PVC_STATE.bookings = d.bookings;
+      if (Number.isFinite(Number(d.roundSeq))) PVC_STATE.roundSeq = Number(d.roundSeq);
+      pvcRecalcExposure();
+    } catch (e) {}
+  }
+
+  function pvcUpdateHeader(){
+    pvcRecalcExposure();
+    const balEl = document.getElementById('pvc-bal');
+    const expEl = document.getElementById('pvc-exp');
+    const cntEl = document.getElementById('pvc-b-cnt');
+    if (balEl) balEl.textContent = pvcFmt(typeof currentBalance === 'number' ? currentBalance : 0);
+    if (expEl) expEl.textContent = pvcFmt(PVC_STATE.exposure);
+    if (cntEl) cntEl.textContent = String(PVC_STATE.bookings.filter(b => b && b.status === 'pending').length);
+  }
+
+  function pvcComputeOdds(){
+    const totalBalls = PVC_STATE.oversLimit * 6;
+    const ballsLeft = Math.max(0, totalBalls - PVC_STATE.ball);
+    const need = Math.max(1, PVC_STATE.target - PVC_STATE.runs);
+    const rrr = ballsLeft > 0 ? ((need / ballsLeft) * 6) : 99;
+    let pctA = 50;
+    if (PVC_STATE.runs >= PVC_STATE.target) pctA = 99;
+    else if (PVC_STATE.wickets >= 10 || ballsLeft === 0) pctA = 1;
+    else pctA = Math.max(5, Math.min(95, Math.round(55 + (PVC_STATE.runs - (PVC_STATE.target * PVC_STATE.ball / Math.max(1,totalBalls))) * 1.4 - PVC_STATE.wickets * 4)));
+    const backA = Math.max(1.08, Number((100 / Math.max(10, pctA)).toFixed(2)));
+    const layA  = Number((backA + 0.04).toFixed(2));
+    const backB = Math.max(1.12, Number((100 / Math.max(10, 100 - pctA)).toFixed(2)));
+    const layB  = Number((backB + 0.04).toFixed(2));
+    const overLine = Math.max(6, Math.round((PVC_STATE.runs + ballsLeft * 1.15)));
+    return { ballsLeft, need, rrr, pctA, backA, layA, backB, layB, overLine };
+  }
+
+  function pvcRenderScoreboard(){
+    const o = pvcComputeOdds();
+    const ov = Math.floor(PVC_STATE.ball / 6) + '.' + (PVC_STATE.ball % 6);
+    const phase = PVC_STATE.ball < PVC_STATE.oversLimit * 2 ? 'Powerplay' : (PVC_STATE.ball < PVC_STATE.oversLimit * 4.5 ? 'Middle Overs' : 'Death Overs');
+    const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    setTxt('pvc-name-a', PVC_STATE.teamA);
+    setTxt('pvc-name-b', PVC_STATE.teamB);
+    setTxt('pvc-score-a', PVC_STATE.runs + '/' + PVC_STATE.wickets);
+    setTxt('pvc-over-a', ov + ' /' + PVC_STATE.oversLimit + ' Ovs');
+    setTxt('pvc-score-b', (PVC_STATE.target - 1) + '/4');
+    setTxt('pvc-over-b', PVC_STATE.oversLimit + '.0 /' + PVC_STATE.oversLimit + ' Ovs');
+    setTxt('pvc-chase-line', `টার্গেট: ${PVC_STATE.target} • বাকি: ${o.ballsLeft} বল • RRR: ${o.rrr === 99 ? '—' : o.rrr.toFixed(2)} • ${phase}`);
+    const b1 = PVC_STATE.batters[0], b2 = PVC_STATE.batters[1];
+    setTxt('pvc-bat1-name', '🏏 ' + b1.name + '*');
+    setTxt('pvc-bat1-stat', `${b1.r} (${b1.b})`);
+    setTxt('pvc-bat1-4', String(b1.f4));
+    setTxt('pvc-bat1-6', String(b1.s6));
+    setTxt('pvc-bat2-name', b2.name);
+    setTxt('pvc-bat2-stat', `${b2.r} (${b2.b})`);
+    setTxt('pvc-bat2-4', String(b2.f4));
+    setTxt('pvc-bat2-6', String(b2.s6));
+    const fill = document.getElementById('pvc-win-fill');
+    if (fill) fill.style.width = o.pctA + '%';
+    setTxt('pvc-pct-a-lbl', `${PVC_STATE.teamA} ${o.pctA}%`);
+    setTxt('pvc-pct-b-lbl', `${PVC_STATE.teamB} ${100 - o.pctA}%`);
+    const strip = document.getElementById('pvc-balls-strip');
+    if (strip){
+      const last = PVC_STATE.balls.slice(-8);
+      strip.innerHTML = '<span class="pvc-ov-tag">Balls:</span>' + (last.length ? last.map(x => {
+        const cls = x === '6' ? 'r6' : (x === '4' ? 'r4' : (x === 'W' ? 'rw' : ''));
+        return `<span class="pvc-ball ${cls}">${x}</span>`;
+      }).join('') : '<span style="font-size:0.72rem;color:#cbd5e1;">অপেক্ষমাণ...</span>');
+    }
+    const pill = document.getElementById('pvc-lock-pill');
+    if (pill){
+      pill.textContent = PVC_STATE.locked ? 'SOLO PLAY' : 'OPEN';
+      pill.style.background = PVC_STATE.locked ? '#7f1d1d' : '#065f46';
+      pill.style.color = PVC_STATE.locked ? '#fecaca' : '#6ee7b7';
+    }
+    pvcUpdateHeader();
+  }
+
+  function pvcMarketCell(label, side, odd, marketKey, lineVal){
+    if (PVC_STATE.locked){
+      return `<div style="background:#334155;color:#cbd5e1;padding:8px 6px;border-radius:8px;text-align:center;font-size:0.74rem;font-weight:900;">Suspend</div>`;
+    }
+    const bg = side === 'BACK' || side === 'YES' ? 'background:#60a5fa;color:#081726;' : 'background:#f9a8d4;color:#2b0a1d;';
+    return `<button type="button" onclick="pvcSelectMarket('${marketKey}','${label}','${side}',${odd},${lineVal||0})" style="border:0;border-radius:8px;padding:7px 4px;font-weight:900;cursor:pointer;${bg}">
+      <div style="font-size:0.86rem;">${odd}</div>
+      <div style="font-size:0.64rem;opacity:0.85;">${side}${lineVal ? ' • '+lineVal : ''}</div>
+    </button>`;
+  }
+
+  function pvcRenderMarkets(){
+    const box = document.getElementById('pvc-markets');
+    if (!box) return;
+    const o = pvcComputeOdds();
+    const ovNum = Math.floor(PVC_STATE.ball / 6) + 1;
+    const deliv = Math.floor(PVC_STATE.ball / 6) + '.' + ((PVC_STATE.ball % 6) + 1);
+    const showAll = PVC_STATE.tab === 'all';
+    let html = '';
+    if (showAll || PVC_STATE.tab === 'batsman'){
+      html += `<div class="pvc-market">
+        <div class="pvc-market-hdr"><span>Match Winner (Back / Lay)</span><span>${PVC_STATE.locked ? 'Ball Running' : 'Zero Comm'}</span></div>
+        <div style="background:#0f172a;padding:8px;display:grid;gap:6px;">
+          <div style="display:grid;grid-template-columns:1fr 78px 78px;gap:6px;align-items:center;">
+            <b style="font-size:0.84rem;">${PVC_STATE.teamA}</b>
+            ${pvcMarketCell(PVC_STATE.teamA,'BACK',o.backA,'winner_a',0)}
+            ${pvcMarketCell(PVC_STATE.teamA,'LAY',o.layA,'lay_a',0)}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 78px 78px;gap:6px;align-items:center;">
+            <b style="font-size:0.84rem;">${PVC_STATE.teamB}</b>
+            ${pvcMarketCell(PVC_STATE.teamB,'BACK',o.backB,'winner_b',0)}
+            ${pvcMarketCell(PVC_STATE.teamB,'LAY',o.layB,'lay_b',0)}
+          </div>
+        </div>
+      </div>`;
+    }
+    if (showAll || PVC_STATE.tab === 'runs'){
+      html += `<div class="pvc-market">
+        <div class="pvc-market-hdr"><span>Fancy Lines (No / Yes)</span><span>Over ${ovNum}</span></div>
+        <div style="background:#0f172a;padding:8px;display:grid;gap:6px;">
+          <div style="display:grid;grid-template-columns:1fr 78px 78px;gap:6px;align-items:center;">
+            <b style="font-size:0.84rem;">Total Runs Line (${o.overLine})</b>
+            ${pvcMarketCell('Runs No','NO',1.9,'runs_no',o.overLine)}
+            ${pvcMarketCell('Runs Yes','YES',1.9,'runs_yes',o.overLine)}
+          </div>
+        </div>
+      </div>`;
+    }
+    if (showAll || PVC_STATE.tab === 'delivery'){
+      html += `<div class="pvc-market">
+        <div class="pvc-market-hdr"><span>Delivery ${deliv} Runs</span><span>Next Ball</span></div>
+        <div style="background:#0f172a;padding:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+          ${pvcMarketCell('Dot (0)','BACK',2.1,'deliv_0',0)}
+          ${pvcMarketCell('1-2 Runs','BACK',1.8,'deliv_12',0)}
+          ${pvcMarketCell('4 / 6 / W','BACK',2.4,'deliv_bnd',0)}
+        </div>
+      </div>`;
+    }
+    box.innerHTML = html;
+  }
+
+  window.pvcSelectMarket = function(key, label, side, odd, lineVal){
+    if (PVC_STATE.locked) return alert('নিজের ফোনে ম্যাচ চলছে — একটু অপেক্ষা করুন।');
+    PVC_STATE.slip = { key, label, side, odd: Number(odd), lineVal: Number(lineVal||0) };
+    const slip = document.getElementById('pvc-slip');
+    const nm = document.getElementById('pvc-slip-name');
+    const od = document.getElementById('pvc-slip-odd');
+    const stakeVal = Number((document.getElementById('pvc-slip-stake')||{}).value || 10);
+    const liab = pvcCalcLiability(side, stakeVal, odd);
+    if (nm) nm.textContent = label + (lineVal ? ' ('+lineVal+')' : '');
+    if (od) od.textContent = side === 'LAY'
+      ? `LAY • ${Number(odd).toFixed(2)}x (দায়: ৳${pvcFmt(liab)})`
+      : `${side} • ${Number(odd).toFixed(2)}x`;
+    if (slip){ slip.classList.add('open'); document.getElementById('pvc-shell').style.paddingBottom = '112px'; }
+  };
+
+  window.pvcCloseSlip = function(){
+    const slip = document.getElementById('pvc-slip');
+    if (slip) slip.classList.remove('open');
+    const sh = document.getElementById('pvc-shell');
+    if (sh) sh.style.paddingBottom = '24px';
+    PVC_STATE.slip = null;
+  };
+
+  window.pvcSetTab = function(t){
+    PVC_STATE.tab = t;
+    ['all','runs','batsman','delivery'].forEach(k => {
+      const el = document.getElementById('pvc-tab-' + k);
+      if (el) el.classList.toggle('active', k === t);
+    });
+    pvcRenderMarkets();
+  };
+
+  window.pvcChangeFormat = function(val){
+    PVC_STATE.oversLimit = Number(val) || 6;
+    PVC_STATE.ball = 0; PVC_STATE.runs = 0; PVC_STATE.wickets = 0;
+    PVC_STATE.target = Math.round(PVC_STATE.oversLimit * 8.8);
+    PVC_STATE.balls = [];
+    PVC_STATE.batters = [{name:'N. Shanto',r:0,b:0,f4:0,s6:0},{name:'T. Hasan',r:0,b:0,f4:0,s6:0}];
+    PVC_STATE.roundSeq++;
+    pvcCloseSlip();
+    pvcSaveState();
+    pvcRenderScoreboard(); pvcRenderMarkets();
+  };
+
+  window.pvcShowBookings = function(){
+    if (!PVC_STATE.bookings.length) return alert('এখনো কোনো বুকিং নেই।');
+    const lines = PVC_STATE.bookings.slice(-10).map(b => {
+      const holdTxt = b.side === 'LAY' ? `দায়: ৳${pvcFmt(b.liability||b.stake)}` : `বাজি: ৳${pvcFmt(b.stake)}`;
+      return `• ${b.label} (${b.side} ${b.odd}x) — ${holdTxt} [${b.status}]`;
+    });
+    alert(lines.join('\n'));
+  };
+
+  window.pvcPlaceBet = async function(){
+    if (!currentUser) return alert('প্রথমে Login করুন!');
+    if (!PVC_STATE.slip) return alert('সিলেকশন নেই।');
+    if (PVC_STATE.slip.side === 'LAY' && PVC_STATE.slip.odd > PVC_MAX_LAY_ODD) return alert('LAY বাজির সর্বোচ্চ অডস ' + PVC_MAX_LAY_ODD + 'x।');
+    const stake = Number(document.getElementById('pvc-slip-stake').value || 0);
+    if (!Number.isFinite(stake) || stake < 1) return alert('ন্যূনতম ১ কয়েন বেট দিন।');
+    const slip = Object.assign({}, PVC_STATE.slip);
+    const holdAmt = pvcCalcLiability(slip.side, stake, slip.odd);
+    if (pvcToCents(PVC_STATE.exposure) + pvcToCents(holdAmt) > pvcToCents(PVC_MAX_EXPOSURE)) {
+      return alert('সর্বোচ্চ Exposure সীমা ৳' + PVC_MAX_EXPOSURE + ' অতিক্রম করেছে।');
+    }
+    const tx = await db.ref('users/' + currentUser.uid + '/balance').transaction(cur => {
+      const c = pvcToCents(cur || 0), h = pvcToCents(holdAmt);
+      if (c >= h) return pvcFromCents(c - h);
+    });
+    if (!tx.committed) return alert('পর্যাপ্ত ব্যালেন্স নেই! (প্রয়োজন: ৳' + pvcFmt(holdAmt) + ')');
+    const booking = {
+      id: 'vc_' + PVC_STATE.roundSeq + '_' + PVC_STATE.ball + '_' + Date.now(),
+      key: slip.key, label: slip.label, side: slip.side, odd: slip.odd, lineVal: slip.lineVal,
+      stake: stake, liability: holdAmt, status: 'pending'
+    };
+    PVC_STATE.bookings.push(booking);
+    pvcRecalcExposure();
+    pvcSaveState();
+    pvcCloseSlip();
+    pvcUpdateHeader();
+    alert('✅ বুকিং নেওয়া হয়েছে: ' + booking.label + (slip.side === 'LAY' ? ' (দায়: ৳'+pvcFmt(holdAmt)+')' : ' (৳'+pvcFmt(stake)+')'));
+  };
+
+  async function pvcSettleBookings(lastBall){
+    const pending = PVC_STATE.bookings.filter(b => b.status === 'pending');
+    if (!pending.length) return;
+    const matchFinished = (PVC_STATE.ball >= PVC_STATE.oversLimit * 6) || (PVC_STATE.wickets >= 10) || (PVC_STATE.runs >= PVC_STATE.target);
+    let changed = false;
+    for (const b of pending){
+      let won = false;
+      if (b.key === 'deliv_0') won = (lastBall === '0');
+      else if (b.key === 'deliv_12') won = (lastBall === '1' || lastBall === '2');
+      else if (b.key === 'deliv_bnd') won = (lastBall === '4' || lastBall === '6' || lastBall === 'W');
+      else if (b.key === 'runs_yes') won = (PVC_STATE.runs >= b.lineVal);
+      else if (b.key === 'runs_no' && matchFinished) won = (PVC_STATE.runs < b.lineVal);
+      else if (matchFinished){
+        const aWon = PVC_STATE.runs >= PVC_STATE.target;
+        if (b.key === 'winner_a') won = aWon;
+        if (b.key === 'winner_b') won = !aWon;
+        if (b.key === 'lay_a') won = !aWon;
+        if (b.key === 'lay_b') won = aWon;
+      } else {
+        continue;
+      }
+      b.status = won ? 'won' : 'lost';
+      changed = true;
+      const holdAmt = (b.liability !== undefined && Number.isFinite(Number(b.liability))) ? Number(b.liability) : Number(b.stake||0);
+      const rawWin = won
+        ? (b.side === 'LAY'
+            ? pvcFromCents(pvcToCents(holdAmt) + pvcToCents(b.stake))
+            : pvcFromCents(Math.round(pvcToCents(b.stake) * b.odd)))
+        : 0;
+      if (typeof gzSettleGameRound === 'function'){
+        gzSettleGameRound({
+          sessionKey: b.id,
+          betAmount: holdAmt,
+          rawWinAmount: rawWin,
+          creditUserInSettlement: true,
+          gameName: 'Virtual Cricket'
+        });
+      }
+    }
+    if (changed){
+      pvcRecalcExposure();
+      pvcSaveState();
+      pvcUpdateHeader();
+    }
+  }
+
+  function pvcStepBall(){
+    const screen = document.getElementById('virtual-cricket-screen');
+    if (!screen) return;
+    PVC_STATE.locked = true;
+    pvcRenderScoreboard(); pvcRenderMarkets();
+    setTimeout(async () => {
+      const totalBalls = PVC_STATE.oversLimit * 6;
+      if (PVC_STATE.ball >= totalBalls || PVC_STATE.wickets >= 10 || PVC_STATE.runs >= PVC_STATE.target){
+        await pvcSettleBookings('END');
+        PVC_STATE.ball = 0; PVC_STATE.runs = 0; PVC_STATE.wickets = 0;
+        PVC_STATE.target = Math.round(PVC_STATE.oversLimit * 8.8);
+        PVC_STATE.balls = [];
+        PVC_STATE.batters = [{name:'N. Shanto',r:0,b:0,f4:0,s6:0},{name:'T. Hasan',r:0,b:0,f4:0,s6:0}];
+        PVC_STATE.roundSeq++;
+      } else {
+        const pool = ['0','0','1','1','1','2','4','4','6','W'];
+        const out = pool[Math.floor(Math.random() * pool.length)];
+        PVC_STATE.ball++;
+        PVC_STATE.balls.push(out);
+        const striker = PVC_STATE.batters[0];
+        striker.b++;
+        let comm = '';
+        if (out === 'W'){ PVC_STATE.wickets++; comm = '💥 বোল্ড/ক্যাচ! উইকেট পতন!'; }
+        else {
+          const r = Number(out);
+          PVC_STATE.runs += r; striker.r += r;
+          if (r === 4){ striker.f4++; comm = '🏏 দারুণ কভার ড্রাইভে চার!'; }
+          else if (r === 6){ striker.s6++; comm = '🚀 গ্যালারিতে ছক্কা!'; }
+          else { comm = `🎙️ ${r} রান হলো।`; if (r % 2 === 1) PVC_STATE.batters.reverse(); }
+        }
+        const cEl = document.getElementById('pvc-comm-line');
+        if (cEl) cEl.textContent = comm;
+        await pvcSettleBookings(out);
+      }
+      PVC_STATE.locked = false;
+      pvcSaveState();
+      pvcRenderScoreboard(); pvcRenderMarkets();
+    }, 1100);
+  }
+
+  function startLoop(){
+    if (PVC_STATE.timer) clearInterval(PVC_STATE.timer);
+    pvcLoadState();
+    pvcRenderScoreboard(); pvcRenderMarkets();
+    PVC_STATE.timer = setInterval(pvcStepBall, 3400);
+  }
+  setTimeout(startLoop, 600);
+})();</script>
 </body>
 </html>
