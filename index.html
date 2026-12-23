@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Gaming Zone - Professional Game Lobby</title>
+    <title>Gaming Zone — User Lobby v25 (Bonus Fixed)</title>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://ff-to-gaming-4ea1b-default-rtdb.firebaseio.com" crossorigin>
     <script>
@@ -1615,7 +1615,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             <div style="display: flex; align-items: center; gap: 5px;">
                 <div class="av-balance-box" style="padding: 3px 6px; font-size: 0.7rem;">🪙 <span class="av-balance-amount" id="lobby-bal">0.00</span></div>
                 <button class="av-btn av-btn-deposit" id="deposit-btn" style="padding: 4px 8px; font-size: 0.65rem;">➕ Deposit</button>
-                <!-- BONUS BUTTON MOVED ONLY: removed from header; functionality unchanged -->
+                
                 <button class="av-btn av-btn-withdraw" id="withdraw-btn" style="padding: 4px 8px; font-size: 0.65rem;">📤 Withdraw</button>
             </div>
         </header>
@@ -9910,7 +9910,7 @@ function rbLockAndSpin(){
       document.getElementById('gz-member-close')?.addEventListener('click',closeMember);
       memberPanel?.addEventListener('click',e=>{if(e.target===memberPanel)closeMember()});
       document.getElementById('gz-member-home')?.addEventListener('click',()=>{closeMember();mode='hot';filter();window.scrollTo({top:0,behavior:'smooth'});document.querySelectorAll('.gz-tab').forEach(x=>x.classList.toggle('active',x.dataset.gzTab==='hot'))});
-      document.getElementById('gz-member-bonus')?.addEventListener('click',()=>{closeMember();document.getElementById('bonus-btn')?.click()});
+      document.getElementById('gz-member-bonus')?.addEventListener('click',()=>{closeMember();if(typeof gzOpenBonusModal==='function'){gzOpenBonusModal();}else{document.getElementById('bonus-btn')?.click();}});
       document.getElementById('gz-member-help')?.addEventListener('click',()=>{closeMember();document.getElementById('help-center-btn')?.click()});
       document.getElementById('gz-member-logout')?.addEventListener('click',()=>{
         closeMember();
@@ -10092,7 +10092,7 @@ function rbLockAndSpin(){
 
 
     <!-- BONUS MODAL (v19: Daily Login ৳4, Next-Day 3% Deposit Reward, Admin Custom Bonuses) -->
-    <div class="av-modal-overlay hidden" id="gz-bonus-modal">
+    <div class="av-modal-overlay hidden" id="gz-bonus-modal" style="z-index:200050;">
       <div class="wd-card" style="max-width:420px;width:92%;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#1c1760,#0d0a33);border:2px solid #ffcc00;color:#fff;">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:linear-gradient(90deg,#8a3dff,#5b2bd6);">
           <h2 style="margin:0;font-size:1.1rem;font-weight:900;">🎁 বোনাস বক্স (Bonus Center)</h2>
