@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Gaming Zone — User Lobby v25 (Bonus Fixed)</title>
+    <title>Gaming Zone — User Lobby v27 (Aviator Bots Off + Deposit Bonus Fixed)</title>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://ff-to-gaming-4ea1b-default-rtdb.firebaseio.com" crossorigin>
     <script>
@@ -1220,6 +1220,27 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         </div>
     </div>
 
+    <!-- FAIR PLAY & RULES MODAL (Short & Clear) -->
+    <div class="av-modal-overlay hidden" id="gz-fairplay-modal" style="z-index:200060;">
+      <div class="wd-card" style="max-width:420px;width:92%;border-radius:20px;overflow:hidden;background:linear-gradient(160deg,#075052,#032e3b);border:2px solid #37e8c5;color:#eafff8;">
+        <div class="wd-head" style="background:linear-gradient(90deg,#00a991,#0b6e66);border-bottom:1px solid rgba(255,255,255,0.2);">
+          <span class="wd-head-icon">ℹ️</span>
+          <h2 style="font-size:1.05rem;">নিয়ম ও স্বচ্ছতা</h2>
+          <button type="button" class="wd-close" onclick="gzCloseFairPlayModal()">✕</button>
+        </div>
+        <div class="wd-body" style="padding:14px;font-size:0.84rem;line-height:1.55;">
+          <ul style="list-style:none;display:grid;gap:9px;padding:0;margin:0;">
+            <li>💳 <b>ডিপোজিট:</b> ১০০% আপনার মেইন ব্যালেন্সে থাকে (৳৫০–৳১,০০০/দিন, TrxID কমপক্ষে ১০ অক্ষর)।</li>
+            <li>🏆 <b>শেয়ার্ড প্রাইজ পুল:</b> জয়ের পেআউট পুল ও সুরক্ষা সীমা থেকে আসে।</li>
+            <li>🏦 <b>কোম্পানির লাভ:</b> হারের নেট লস থেকে ১% কমিশন (বাকি ৯৯% পুলে)।</li>
+            <li>🏏 <b>ভার্চুয়াল ক্রিকেট:</b> নিজের ফোনে আলাদা ম্যাচ; BACK/LAY-তে দায় ও সীমা প্রযোজ্য।</li>
+            <li>🎁 <b>বোনাস ও টার্নওভার:</b> নির্ধারিত শর্ত ও টার্নওভার পূর্ণ হলে উত্তোলন চালু হয়।</li>
+          </ul>
+          <button type="button" class="wd-submit" style="margin-top:14px;font-size:1rem;padding:10px;" onclick="gzCloseFairPlayModal()">বুঝেছি</button>
+        </div>
+      </div>
+    </div>
+
     <!-- DEPOSIT MODAL (redesign: Update 49) — two-step payment portal -->
     <div class="av-modal-overlay hidden" id="deposit-modal">
       <div class="wd-card dp-card" role="dialog" aria-modal="true" aria-labelledby="dp-title">
@@ -1677,6 +1698,17 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 <div class="av-game-display">
                     <canvas id="game-canvas"></canvas>
                     <div class="av-multiplier-text" id="multiplier-display">WAITING...</div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;padding:6px 10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,204,0,0.22);font-size:0.66rem;color:#e2e8f0;">
+                    <span>① বেট ধরুন</span><span style="color:#ffd23f;">→</span>
+                    <span>② গুণক বাড়তে দেখুন</span><span style="color:#ffd23f;">→</span>
+                    <span>③ উড়ার আগেই ক্যাশআউট!</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:6px;">
+                    <button type="button" class="av-btn" style="background:#1e293b;border:1px solid rgba(255,255,255,0.14);padding:5px 0;font-size:0.72rem;" onclick="document.getElementById('bet-amount').value=20">৳20</button>
+                    <button type="button" class="av-btn" style="background:#1e293b;border:1px solid rgba(255,255,255,0.14);padding:5px 0;font-size:0.72rem;" onclick="document.getElementById('bet-amount').value=50">৳50</button>
+                    <button type="button" class="av-btn" style="background:#1e293b;border:1px solid rgba(255,255,255,0.14);padding:5px 0;font-size:0.72rem;" onclick="document.getElementById('bet-amount').value=100">৳100</button>
+                    <button type="button" class="av-btn" style="background:#1e293b;border:1px solid rgba(255,255,255,0.14);padding:5px 0;font-size:0.72rem;" onclick="document.getElementById('bet-amount').value=200">৳200</button>
                 </div>
                 <div class="av-controls-panel">
                     <div class="av-input-group">
@@ -3399,6 +3431,14 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const m = document.getElementById('gz-bonus-modal');
             if (m) { m.classList.remove('hidden'); gzRenderBonusModal(); }
         }
+        function gzOpenFairPlayModal() {
+            const m = document.getElementById('gz-fairplay-modal');
+            if (m) m.classList.remove('hidden');
+        }
+        function gzCloseFairPlayModal() {
+            const m = document.getElementById('gz-fairplay-modal');
+            if (m) m.classList.add('hidden');
+        }
         function gzCloseBonusModal() {
             const m = document.getElementById('gz-bonus-modal');
             if (m) m.classList.add('hidden');
@@ -3411,7 +3451,10 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             if (!listEl || !currentUser) return;
             db.ref('users/' + currentUser.uid).once('value').then(function(snap) {
                 const u = snap.val() || {};
-                const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                const txDepSum = (u.txRecords && typeof u.txRecords === 'object')
+                    ? Object.values(u.txRecords).reduce((s, r) => (r && r.type === 'deposit' && r.status === 'approved') ? s + Number(r.amount || 0) : s, 0)
+                    : 0;
+                const totalDep = Math.max(Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0), txDepSum);
                 const elUserDep = document.getElementById('gz-bonus-user-dep');
                 if (elUserDep) elUserDep.textContent = '৳' + totalDep.toFixed(2);
                 const nowMs = (typeof getAviatorServerNow === 'function' ? getAviatorServerNow() : Date.now());
@@ -3446,7 +3489,10 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 const b = u.bonuses[bonusId];
                 if (b.status !== 'pending') return;
                 const minDep = (b.minDepositRequired !== undefined && b.minDepositRequired !== null && Number.isFinite(Number(b.minDepositRequired))) ? Number(b.minDepositRequired) : Number(GZ_MIN_DEPOSIT_FOR_BONUS || 50);
-                const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                const txDepSum = (u.txRecords && typeof u.txRecords === 'object')
+                    ? Object.values(u.txRecords).reduce((s, r) => (r && r.type === 'deposit' && r.status === 'approved') ? s + Number(r.amount || 0) : s, 0)
+                    : 0;
+                const totalDep = Math.max(Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0), txDepSum);
                 if (totalDep < minDep) {
                     outcome = { ok: false, msg: 'এই বোনাস ক্লেইম করতে সর্বনিম্ন ৳' + minDep + ' ডিপোজিট করতে হবে!' };
                     return;
@@ -3498,7 +3544,10 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 let outcome = { ok: false, msg: '' };
                 const tx = await userRef.transaction(function(u) {
                     if (!u) return u;
-                    const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                    const txDepSum = (u.txRecords && typeof u.txRecords === 'object')
+                    ? Object.values(u.txRecords).reduce((s, r) => (r && r.type === 'deposit' && r.status === 'approved') ? s + Number(r.amount || 0) : s, 0)
+                    : 0;
+                const totalDep = Math.max(Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0), txDepSum);
                     if (totalDep < GZ_MIN_DEPOSIT_FOR_BONUS) {
                         outcome = { ok: false, msg: 'এই বোনাস নিতে সর্বনিম্ন ৳' + GZ_MIN_DEPOSIT_FOR_BONUS + ' ডিপোজিট করতে হবে!' };
                         return; // abort
@@ -3530,7 +3579,10 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             let rewardAdded = 0;
             const tx = await userRef.transaction(function(u) {
                 if (!u) return u;
-                const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                const txDepSum = (u.txRecords && typeof u.txRecords === 'object')
+                    ? Object.values(u.txRecords).reduce((s, r) => (r && r.type === 'deposit' && r.status === 'approved') ? s + Number(r.amount || 0) : s, 0)
+                    : 0;
+                const totalDep = Math.max(Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0), txDepSum);
                 if (totalDep <= 0) return;
                 const rLog = u.dailyDepositReward || {};
                 if (rLog.lastCycleKey === cycleKey) return; // already claimed today after 6 AM
@@ -5333,7 +5385,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             };
         }
         // TRIAL SWITCH: set to false before the public launch to remove all demo players (only real players will show).
-        const GZ_SHOW_DEMO_PLAYERS = true;
+        const GZ_SHOW_DEMO_PLAYERS = false;
         let simulatedBetRound = null;
         let simulatedBets = [];
         function getSimulatedBets(roundIndex) {
@@ -9776,7 +9828,7 @@ function rbLockAndSpin(){
         <p class="gz-member-sub">Home, Bonus ও Help Center এখন Member মেনুর ভিতরে</p>
         <div class="gz-member-actions">
           <button type="button" class="gz-member-action" id="gz-member-home"><span>⌂</span>Home</button>
-          <button type="button" class="gz-member-action" id="gz-member-bonus"><span>🎁</span>Bonus</button>
+          <button type="button" class="gz-member-action" id="gz-member-bonus"><span>🎁</span>Bonus</button><button type="button" class="gz-member-action" id="gz-member-info"><span>ℹ️</span>নিয়মাবলি</button>
           <button type="button" class="gz-member-action" id="gz-member-help"><span>🆘</span>Help Center</button>
           <button type="button" class="gz-member-action" id="gz-member-account"><span>👤</span>My Account</button>
           <button type="button" class="gz-member-action" id="gz-member-bet-history"><span>📊</span>Bet History / Record</button>
@@ -9910,7 +9962,7 @@ function rbLockAndSpin(){
       document.getElementById('gz-member-close')?.addEventListener('click',closeMember);
       memberPanel?.addEventListener('click',e=>{if(e.target===memberPanel)closeMember()});
       document.getElementById('gz-member-home')?.addEventListener('click',()=>{closeMember();mode='hot';filter();window.scrollTo({top:0,behavior:'smooth'});document.querySelectorAll('.gz-tab').forEach(x=>x.classList.toggle('active',x.dataset.gzTab==='hot'))});
-      document.getElementById('gz-member-bonus')?.addEventListener('click',()=>{closeMember();if(typeof gzOpenBonusModal==='function'){gzOpenBonusModal();}else{document.getElementById('bonus-btn')?.click();}});
+      document.getElementById('gz-member-bonus')?.addEventListener('click',()=>{closeMember();if(typeof gzOpenBonusModal==='function'){gzOpenBonusModal();}else{document.getElementById('bonus-btn')?.click();}});document.getElementById('gz-member-info')?.addEventListener('click',()=>{closeMember();gzOpenFairPlayModal();});
       document.getElementById('gz-member-help')?.addEventListener('click',()=>{closeMember();document.getElementById('help-center-btn')?.click()});
       document.getElementById('gz-member-logout')?.addEventListener('click',()=>{
         closeMember();
