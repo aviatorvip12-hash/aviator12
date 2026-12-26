@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Gaming Zone — User Lobby v28 (Clean & Stable)</title>
+    <title>Gaming Zone — User Lobby v26</title>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://ff-to-gaming-4ea1b-default-rtdb.firebaseio.com" crossorigin>
     <script>
@@ -1698,17 +1698,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 <div class="av-game-display">
                     <canvas id="game-canvas"></canvas>
                     <div class="av-multiplier-text" id="multiplier-display">WAITING...</div>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;padding:6px 10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,204,0,0.22);font-size:0.66rem;color:#e2e8f0;">
-                    <span>① বেট ধরুন</span><span style="color:#ffd23f;">→</span>
-                    <span>② গুণক বাড়তে দেখুন</span><span style="color:#ffd23f;">→</span>
-                    <span>③ উড়ার আগেই ক্যাশআউট!</span>
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:6px;">
-                    <button type="button" class="av-btn" style="background:#1e293b;border:1px solid rgba(255,255,255,0.14);padding:5px 0;font-size:0.72rem;" onclick="document.getElementById('bet-amount').value=20">৳20</button>
-                    <button type="button" class="av-btn" style="background:#1e293b;border:1px solid rgba(255,255,255,0.14);padding:5px 0;font-size:0.72rem;" onclick="document.getElementById('bet-amount').value=50">৳50</button>
-                    <button type="button" class="av-btn" style="background:#1e293b;border:1px solid rgba(255,255,255,0.14);padding:5px 0;font-size:0.72rem;" onclick="document.getElementById('bet-amount').value=100">৳100</button>
-                    <button type="button" class="av-btn" style="background:#1e293b;border:1px solid rgba(255,255,255,0.14);padding:5px 0;font-size:0.72rem;" onclick="document.getElementById('bet-amount').value=200">৳200</button>
                 </div>
                 <div class="av-controls-panel">
                     <div class="av-input-group">
@@ -3574,8 +3563,17 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 if (totalDep <= 0) return;
                 const rLog = u.dailyDepositReward || {};
                 if (rLog.lastCycleKey === cycleKey) return; // already claimed today after 6 AM
-                // Disabled automatic silent client credit so balance never changes unexpectedly
-                return;
+                const rewardCents = Math.round(gzToCents(totalDep) * GZ_DEPOSIT_REWARD_RATE);
+                if (rewardCents <= 0) return;
+                rewardAdded = gzFromCents(rewardCents);
+                u.balance = gzFromCents(Math.max(0, gzToCents(u.balance || 0)) + rewardCents);
+                u.dailyDepositReward = {
+                    lastCycleKey: cycleKey,
+                    lastReward: rewardAdded,
+                    totalRewarded: gzFromCents(gzToCents(rLog.totalRewarded || 0) + rewardCents),
+                    updatedAt: nowMs
+                };
+                return u;
             });
             return { ok: !!tx.committed, reward: rewardAdded, cycleKey: cycleKey };
         }
@@ -3893,9 +3891,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     gzRenderPoolCommissionUI();
                 }
 
-                // 3. Record immutable settlement marker (idempotent check before set)
-                const preMarker = await markerRef.once('value');
-                if (!(preMarker.val() && preMarker.val().done === true)) {
+                // 3. Record immutable settlement marker
                 await markerRef.set({
                     done: true,
                     game: gameName,
@@ -3907,7 +3903,6 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     commissionDelta: gzFromCents(appliedCommDeltaCents),
                     at: Date.now()
                 });
-                }
 
                 // 4. Credit approved payout to user's balance in exact cents (if requested)
                 if (creditUserInSettlement && finalPayoutCents > 0) {
@@ -5367,7 +5362,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             };
         }
         // TRIAL SWITCH: set to false before the public launch to remove all demo players (only real players will show).
-        const GZ_SHOW_DEMO_PLAYERS = false;
+        const GZ_SHOW_DEMO_PLAYERS = true;
         let simulatedBetRound = null;
         let simulatedBets = [];
         function getSimulatedBets(roundIndex) {
