@@ -2971,186 +2971,102 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
       }
     </style>
 
-    <!-- VIRTUAL CRICKET SCREEN (Replaced with Virtual_Cricket_Firebase_Hosting_Demo-1) -->
+    <!-- VIRTUAL CRICKET SCREEN (v21: Exchange-style Back/Lay, No/Yes, Exposure, Ball Running/Suspend) -->
     <div class="page-screen" id="virtual-cricket-screen">
-      <style id="gz-vc-embedded-style"> #gz-vc-embedded{color-scheme:dark;--bg:#0b1220;--panel:#121e31;--panel2:#182840;--line:#2a3d58;--text:#edf4ff;--muted:#a8b8ce;--accent:#64d6a2;--gold:#ffd477;--danger:#ff8e8e} #gz-vc-embedded *{box-sizing:border-box} #gz-vc-embedded .wrap{margin:0;background:radial-gradient(circle at top,#1a3150 0,#0b1220 55%);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif;min-height:100vh} #gz-vc-embedded .wrap{width:min(980px,100%);margin:auto;padding:22px 16px 48px} #gz-vc-embedded .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px} #gz-vc-embedded .brand{display:flex;align-items:center;gap:12px} #gz-vc-embedded .logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#65e0ad,#2e9c7a);display:grid;place-items:center;color:#06251b;font-size:25px;font-weight:900} #gz-vc-embedded .eyebrow{font-size:12px;color:var(--accent);letter-spacing:.12em;text-transform:uppercase} #gz-vc-embedded .brand h1{font-size:20px;margin:2px 0} #gz-vc-embedded .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 10px;border-radius:99px} #gz-vc-embedded .hero,.panel,.match-card{background:linear-gradient(145deg,rgba(24,40,64,.96),rgba(16,28,46,.96));border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 35px #0003} #gz-vc-embedded .hero{padding:24px;margin-bottom:18px} #gz-vc-embedded .hero h2{font-size:clamp(23px,5vw,34px);margin:0 0 8px} #gz-vc-embedded .hero p{color:var(--muted);line-height:1.65;margin:0;max-width:700px} #gz-vc-embedded .section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:24px 2px 12px} #gz-vc-embedded .section-head h3{margin:0;font-size:18px} #gz-vc-embedded .section-head span{color:var(--muted);font-size:12px} #gz-vc-embedded .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px} #gz-vc-embedded .match-card{padding:17px} #gz-vc-embedded .teams{font-size:18px;font-weight:750;margin-bottom:8px} #gz-vc-embedded .meta{font-size:12px;color:var(--muted);margin-bottom:15px} #gz-vc-embedded .btn{border:0;border-radius:12px;padding:11px 15px;background:var(--accent);color:#06251b;font-weight:800;cursor:pointer;width:100%;font-size:14px} #gz-vc-embedded .btn:disabled{opacity:.45;cursor:not-allowed} #gz-vc-embedded .btn.secondary{background:#263a56;color:var(--text);border:1px solid #3b5271} #gz-vc-embedded .notice{margin-top:12px;padding:12px 14px;border-radius:12px;background:#202f45;color:var(--muted);font-size:13px;line-height:1.55} #gz-vc-embedded .notice.warn{border:1px solid #806b3d;color:#ffe5a7} #gz-vc-embedded .panel{padding:20px;margin-top:18px} #gz-vc-embedded .scoreline{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap} #gz-vc-embedded .score{font-size:clamp(27px,7vw,42px);font-weight:850;letter-spacing:-.03em} #gz-vc-embedded .score small{font-size:15px;color:var(--muted);font-weight:500} #gz-vc-embedded .status{font-size:12px;color:var(--accent);border:1px solid #357c65;padding:7px 10px;border-radius:99px} #gz-vc-embedded .overs{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0} #gz-vc-embedded .ball{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#263a56;color:#dce9fa;font-size:12px} #gz-vc-embedded .ball.wicket{background:#703d4b} #gz-vc-embedded .ball.boundary{background:#27664f} #gz-vc-embedded .progress{height:8px;border-radius:99px;background:#263a56;overflow:hidden;margin:13px 0} #gz-vc-embedded .progress>i{display:block;height:100%;background:linear-gradient(90deg,#48b88d,#a6edbd);width:0%} #gz-vc-embedded .muted{color:var(--muted);font-size:13px;line-height:1.6} #gz-vc-embedded .hidden{display:none!important} #gz-vc-embedded .footer{margin-top:22px;color:#8294ad;font-size:12px;text-align:center;line-height:1.6} #gz-vc-embedded @media(max-width:520px){.wrap{padding:15px 12px 35px} #gz-vc-embedded .hero{padding:19px} #gz-vc-embedded .top{align-items:flex-start} #gz-vc-embedded .tag{max-width:115px;text-align:center} #gz-vc-embedded .panel{padding:16px}}
-</style>
-      <div id="gz-vc-embedded" style="padding-top:52px;width:100%;min-height:100vh;overflow-y:auto;">
-        <main class="wrap">
-<header class="top">
-  <div class="brand"><div class="logo">🏏</div><div><div class="eyebrow">Local demo edition</div><h1>Virtual Cricket</h1></div></div>
-  <div class="tag">Non-monetary demo</div>
-</header>
-<section class="hero">
-  <h2>নিজের ম্যাচ, নিজের গতি</h2>
-  <p>একটি সাধারণ ক্রিকেট সিমুলেশন। ম্যাচের অগ্রগতি এই ব্রাউজারে সংরক্ষিত থাকবে। পেজ রিফ্রেশ করলেও ম্যাচের সময় অনুযায়ী স্কোর আপডেট হবে।</p>
-</section>
-<div id="notice" class="notice" role="status" aria-live="polite">এটি স্থানীয় ব্রাউজার-ভিত্তিক ডেমো। Firebase Authentication বা Database সংযুক্ত নেই।</div>
-<section id="lobby">
-  <div class="section-head"><h3>ম্যাচ বেছে নাও</h3><span>৬টি ফিক্সচার</span></div>
-  <div id="fixtures" class="grid"></div>
-</section>
-<section id="matchPanel" class="panel hidden" aria-live="polite">
-  <div class="scoreline"><div><div class="eyebrow" id="matchTitle">MATCH</div><div class="score" id="score">0/0 <small>(0.0 ov)</small></div></div><div class="status" id="matchStatus">LIVE</div></div>
-  <div class="progress"><i id="progressBar"></i></div>
-  <div class="scoreline"><span class="muted" id="matchSummary">ম্যাচ চলছে</span><span class="muted" id="countdown"></span></div>
-  <div class="section-head"><h3>বল অনুযায়ী ফল</h3><span id="ballCount">০ / ৪৮ বল</span></div>
-  <div class="overs" id="balls"></div>
-  <div class="notice" id="matchMessage">প্রতি ১২ সেকেন্ডে একটি বলের ফল আপডেট হবে।</div>
-  <button class="btn secondary" id="backBtn" type="button" style="margin-top:14px">ম্যাচ তালিকায় ফিরে যাও</button>
-</section>
-<div class="footer">শুধু বিনোদনমূলক, ভার্চুয়াল ডেমো। কোনো অর্থ, বাজি, পুরস্কার বা আর্থিক লেনদেন নেই।<br>ডেটা এই ডিভাইসের ব্রাউজারে থাকে; ব্রাউজারের ডেটা মুছলে তা হারাতে পারে।</div>
-</main>
-      </div>
-      <script id="gz-vc-embedded-script">(function(){
-  const root = document.getElementById('gz-vc-embedded');
-  if (!root) return;
-  
-(() => {
-"use strict";
-const KEY = "virtual_cricket_hosting_demo_v2";
-const BALL_MS = 12000;
-const MAX_BALLS = 48;
-const COOLDOWN_MS = 60 * 60 * 1000;
-const fixtures = [
-  {id:"ban-ind",home:"বাংলাদেশ",away:"ভারত"},
-  {id:"ban-nep",home:"বাংলাদেশ",away:"নেপাল"},
-  {id:"dhk-ctg",home:"ঢাকা",away:"চট্টগ্রাম"},
-  {id:"syl-raj",home:"সিলেট",away:"রাজশাহী"},
-  {id:"khu-bar",home:"খুলনা",away:"বরিশাল"},
-  {id:"dhk-syl",home:"ঢাকা",away:"সিলেট"}
-];
-const outcomes = [1,0,2,1,4,0,"W",1,6,1,0,1,2,0,1,4,1,0,2,1,0,1,3,0,1,2,0,4,1,0,"W",2,0,1,6,0,1,2,0,1,4,0,"W",2,0,1,0,1];
-const $ = id => document.getElementById(id);
-let state = loadState();
-let activeView = "lobby";
-function loadState(){
-  try{
-    const raw = localStorage.getItem(KEY);
-    if(!raw) return {matches:{}, activeId:null};
-    const parsed = JSON.parse(raw);
-    if(!parsed || typeof parsed !== "object" || !parsed.matches) throw new Error("bad state");
-    return parsed;
-  }catch(e){ return {matches:{}, activeId:null}; }
-}
-function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
-function getMatch(id){ return state.matches[id] || null; }
-function currentBallCount(match, now=Date.now()){
-  if(match.status !== "running") return match.balls.length;
-  return Math.min(MAX_BALLS, match.balls.length + Math.max(0, Math.floor((now-match.lastTickAt)/BALL_MS)));
-}
-function materialize(match, now=Date.now()){
-  if(match.status !== "running") return;
-  const target = currentBallCount(match, now);
-  while(match.balls.length < target && match.balls.length < MAX_BALLS){
-    const index = match.balls.length;
-    const result = outcomes[index % outcomes.length];
-    match.balls.push(result);
-    if(result === "W") match.wickets++;
-    else match.runs += result;
-  }
-  match.lastTickAt += (target - match._lastCount || 0) * BALL_MS;
-  match._lastCount = target;
-  if(match.balls.length >= MAX_BALLS || match.wickets >= 5){
-    match.status = "completed";
-    match.completedAt = now;
-    match.cooldownUntil = now + COOLDOWN_MS;
-    state.cooldownUntil = match.cooldownUntil;
-    state.activeId = null;
-  }
-  save();
-}
-function fmtOvers(balls){ return Math.floor(balls/6)+"."+(balls%6); }
-function bn(n){ return new Intl.NumberFormat("bn-BD").format(n); }
-function timeLeft(ms){
-  if(ms <= 0) return "এখন খেলা যাবে";
-  const mins = Math.ceil(ms/60000);
-  return `${bn(Math.floor(mins/60))} ঘণ্টা ${bn(mins%60)} মিনিট বাকি`;
-}
-function showNotice(message, warn=false){ $("notice").textContent=message; $("notice").className="notice"+(warn?" warn":""); }
-function renderLobby(){
-  activeView="lobby"; $("lobby").classList.remove("hidden"); $("matchPanel").classList.add("hidden");
-  const now=Date.now();
-  const globalCooldown = Math.max(0, (state.cooldownUntil || 0) - now);
-  $("fixtures").innerHTML="";
-  fixtures.forEach(f=>{
-    const m=getMatch(f.id);
-    const cooldown=m && m.cooldownUntil ? Math.max(0,m.cooldownUntil-now):0;
-    const card=document.createElement("article"); card.className="match-card";
-    const title=document.createElement("div"); title.className="teams"; title.textContent=f.home+" বনাম "+f.away;
-    const meta=document.createElement("div"); meta.className="meta";
-    let label="নতুন ম্যাচ";
-    if(m && m.status==="running") label="চলমান · "+m.runs+"/"+m.wickets+" · "+fmtOvers(m.balls.length)+" ওভার";
-    else if(m && m.status==="completed") label="সম্পন্ন · "+m.runs+"/"+m.wickets+" · "+fmtOvers(m.balls.length)+" ওভার";
-    meta.textContent=label;
-    const btn=document.createElement("button"); btn.className="btn"; btn.type="button";
-    if(m && m.status==="running"){btn.textContent="ম্যাচ চালিয়ে যাও";btn.onclick=()=>openMatch(f.id);}
-    else if(m && m.status==="completed"){btn.textContent="এই ম্যাচ সম্পন্ন";btn.disabled=true;}
-    else if(globalCooldown>0){btn.textContent=timeLeft(globalCooldown);btn.disabled=true;}
-    else {btn.textContent="ম্যাচ শুরু";btn.onclick=()=>startMatch(f.id);}
-    card.append(title,meta,btn); $("fixtures").append(card);
-  });
-}
-function startMatch(id){
-  if((state.cooldownUntil || 0) > Date.now()){showNotice("আগের ম্যাচের পর ১ ঘণ্টার বিরতি শেষ হলে নতুন ম্যাচ শুরু করা যাবে।",true);return;}
-  if(state.activeId && state.activeId!==id){
-    const other=getMatch(state.activeId);
-    if(other && other.status==="running"){showNotice("আগের চলমান ম্যাচটি শেষ না হওয়া পর্যন্ত নতুন ম্যাচ শুরু করা যাবে না।",true);return;}
-  }
-  if(getMatch(id)){showNotice("এই ফিক্সচারের ম্যাচ ইতিমধ্যে শুরু বা সম্পন্ন হয়েছে।",true);return;}
-  const now=Date.now();
-  state.matches[id]={id,status:"running",runs:0,wickets:0,balls:[],startedAt:now,lastTickAt:now,_lastCount:0};
-  state.activeId=id;save();openMatch(id);
-}
-function openMatch(id){
-  const m=getMatch(id); if(!m)return;
-  materialize(m);
-  activeView="match"; $("lobby").classList.add("hidden"); $("matchPanel").classList.remove("hidden");
-  renderMatch();
-}
-function renderMatch(){
-  const id=state.activeId;
-  const m=id?getMatch(id):null;
-  if(!m){renderLobby();return;}
-  materialize(m);
-  const f=fixtures.find(x=>x.id===id);
-  $("matchTitle").textContent=f.home+" বনাম "+f.away;
-  $("score").innerHTML=bn(m.runs)+"/"+bn(m.wickets)+" <small>("+fmtOvers(m.balls.length)+" ov)</small>";
-  $("matchStatus").textContent=m.status==="completed"?"সম্পন্ন":"লাইভ";
-  $("matchSummary").textContent=m.status==="completed"?"ম্যাচ শেষ হয়েছে":"প্রতি ১২ সেকেন্ডে একটি বল";
-  $("ballCount").textContent=bn(m.balls.length)+" / ৪৮ বল";
-  $("progressBar").style.width=(m.balls.length/MAX_BALLS*100)+"%";
-  $("balls").innerHTML="";
-  m.balls.forEach((v,i)=>{const el=document.createElement("span");el.className="ball"+(v==="W"?" wicket":(v===4||v===6?" boundary":""));el.textContent=v===0?"·":String(v);el.title="বল "+(i+1);$("balls").append(el);});
-  if(m.status==="completed"){
-    $("countdown").textContent=timeLeft(m.cooldownUntil-Date.now());
-    $("matchMessage").textContent="ম্যাচ সম্পন্ন। এই ফিক্সচারটি আর শুরু করা যাবে না। পরবর্তী নতুন ম্যাচের আগে ১ ঘণ্টা বিরতি প্রযোজ্য।";
-  }else{
-    const elapsed=Date.now()-m.lastTickAt;
-    const remain=Math.max(0,BALL_MS-(elapsed%BALL_MS));
-    $("countdown").textContent="পরের বল: "+bn(Math.ceil(remain/1000))+" সেকেন্ড";
-    $("matchMessage").textContent="ম্যাচ চলমান। পেজ বন্ধ বা রিফ্রেশ করলেও সময়ের হিসাব সংরক্ষিত থাকবে।";
-  }
-}
-$("backBtn").addEventListener("click",()=>{renderLobby();showNotice("ম্যাচের অগ্রগতি এই ব্রাউজারে সংরক্ষিত আছে।");});
-function tick(){
-  if(state.activeId){
-    const m=getMatch(state.activeId);
-    if(m && m.status==="running"){
-      materialize(m);
-      if(activeView==="match")renderMatch();
-      else renderLobby();
-    }
-  }else if(activeView==="match"){renderLobby();}
-}
-window.addEventListener("storage",e=>{if(e.key===KEY){state=loadState();activeView==="match"?renderMatch():renderLobby();}});
-renderLobby();
-if(state.activeId && getMatch(state.activeId)?.status==="running") openMatch(state.activeId);
-setInterval(tick,1000);
-})();
+      <div class="pvc-shell" id="pvc-shell">
+        <div class="pvc-top-bar">
+          <button type="button" class="pvc-bets-btn" onclick="pvcShowBookings()">📋 বুকিং (<span id="pvc-b-cnt">0</span>)</button>
+          <div class="pvc-wallet-box">
+            <div>Main: 🪙 <b id="pvc-bal">0.00</b></div>
+            <div>Exposure: <span id="pvc-exp">0.00</span></div>
+          </div>
+        </div>
 
-})();</script>
+        <div class="pvc-hdr">
+          <span class="pvc-hdr-title">🏏 Premium Virtual Cricket</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span id="pvc-lock-pill" style="background:#065f46;color:#6ee7b7;border:1px solid #34d399;border-radius:999px;padding:2px 8px;font-size:0.68rem;font-weight:900;">OPEN</span>
+            <select id="pvc-fmt-select" class="pvc-fmt-sel" onchange="pvcChangeFormat(this.value)">
+              <option value="6" selected>৬ ওভার</option>
+              <option value="10">১০ ওভার</option>
+              <option value="15">১৫ ওভার</option>
+              <option value="20">২০ ওভার</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pvc-scoreboard">
+          <div class="pvc-sb-row">
+            <div class="pvc-team"><span class="pvc-jersey">👕</span><span id="pvc-name-a">DHAKA (V)</span></div>
+            <div><span class="pvc-score" id="pvc-score-a">0/0</span><span class="pvc-over" id="pvc-over-a">0.0 /6 Ovs</span></div>
+          </div>
+          <div class="pvc-sb-row" style="margin-bottom:6px;">
+            <div class="pvc-team"><span class="pvc-jersey b">👕</span><span id="pvc-name-b">CHITTAGONG (V)</span></div>
+            <div><span class="pvc-score" id="pvc-score-b">52/4</span><span class="pvc-over" id="pvc-over-b">6.0 /6 Ovs</span></div>
+          </div>
+          <div id="pvc-chase-line" style="font-size:0.74rem;color:#fde047;font-weight:800;margin-bottom:6px;">টার্গেট: 53 • RRR: 8.83 • ফেজ: Powerplay</div>
+          <div style="display:grid;grid-template-columns:1fr 42px 30px 30px;gap:4px;font-size:0.72rem;background:rgba(0,0,0,0.32);padding:6px 8px;border-radius:9px;margin-bottom:6px;color:#e2e8f0;">
+            <b>Batter</b><b>R (B)</b><b>4s</b><b>6s</b>
+            <span id="pvc-bat1-name">🏏 N. Shanto*</span><span id="pvc-bat1-stat">0 (0)</span><span id="pvc-bat1-4">0</span><span id="pvc-bat1-6">0</span>
+            <span id="pvc-bat2-name">T. Hasan</span><span id="pvc-bat2-stat">0 (0)</span><span id="pvc-bat2-4">0</span><span id="pvc-bat2-6">0</span>
+          </div>
+          <div class="pvc-win-bar"><div class="pvc-win-fill" id="pvc-win-fill" style="width:50%;"></div></div>
+          <div class="pvc-win-txt">
+            <span id="pvc-pct-a-lbl">DHAKA (V) 50%</span>
+            <span id="pvc-pct-b-lbl">CHITTAGONG (V) 50%</span>
+          </div>
+          <div class="pvc-balls-strip" id="pvc-balls-strip"></div>
+          <div id="pvc-comm-line" style="margin-top:6px;font-size:0.74rem;color:#a7f3d0;font-weight:700;">🎙️ ম্যাচ শুরু হচ্ছে...</div>
+        </div>
+
+        <div class="pvc-tabs">
+          <div class="pvc-tab active" id="pvc-tab-all" onclick="pvcSetTab('all')">All</div>
+          <div class="pvc-tab" id="pvc-tab-runs" onclick="pvcSetTab('runs')">Fancy (No/Yes)</div>
+          <div class="pvc-tab" id="pvc-tab-batsman" onclick="pvcSetTab('batsman')">Match Odds</div>
+          <div class="pvc-tab" id="pvc-tab-delivery" onclick="pvcSetTab('delivery')">Delivery</div>
+        </div>
+
+        <div class="pvc-status" id="pvc-status">Back/Lay ও No/Yes মার্কেটে বুকিং দিন — বল চলাকালীন মার্কেট লক হবে।</div>
+        <div id="pvc-markets" style="padding:0 10px 16px;"></div>
+      </div>
+
+      <div class="pvc-slip" id="pvc-slip">
+        <div class="pvc-slip-inner">
+          <div class="pvc-slip-info">
+            <b id="pvc-slip-name">Selection</b>
+            <span id="pvc-slip-odd">BACK • 1.85x</span>
+          </div>
+          <input type="number" class="pvc-slip-in" id="pvc-slip-stake" value="10" min="1" step="1">
+          <button type="button" class="pvc-slip-btn" onclick="pvcPlaceBet()">বুকিং দিন</button>
+          <button type="button" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:10px 8px;font-weight:900;cursor:pointer;" onclick="pvcCloseSlip()">✕</button>
+        </div>
+      </div>
     </div>
+
+    <style>
+      /* CARD 21 (HIT / STAND) */
+      #card-21-screen { background: radial-gradient(circle at 50% 10%, #0d4232 0%, #090b10 72%); padding: 10px; align-items: center; justify-content: center; overflow: auto; }
+      .c21-container { width: 100%; max-width: 430px; background: rgba(12, 26, 22, 0.96); border: 2px solid #ffcc00; border-radius: 22px; padding: 14px; margin-top: 32px; box-shadow: 0 0 35px rgba(255, 204, 0, 0.22); }
+      .c21-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .c21-title { font-size: 1.15rem; font-weight: 900; background: linear-gradient(135deg, #35efc1, #ffcc00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .c21-bal-pill { background: #071813; border: 1px solid #35efc1; color: #35efc1; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; }
+      .c21-table { background: radial-gradient(circle at 50% 35%, #124d3a 0%, #071a14 85%); border: 2px solid #256e56; border-radius: 16px; padding: 14px 10px; margin-bottom: 10px; text-align: center; }
+      .c21-total { font-size: 2rem; font-weight: 900; color: #ffd23f; }
+      .c21-total.bust { color: #ff4d5e; }
+      .c21-cards { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; min-height: 54px; }
+      .c21-card { width: 42px; height: 54px; border-radius: 8px; background: #fff; color: #0f172a; border: 2px solid #ffd23f; font-weight: 900; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.4); }
+      .c21-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+      .c21-act-btn { padding: 11px; border-radius: 12px; border: 0; font-weight: 900; font-size: 0.9rem; cursor: pointer; }
+      .c21-hit { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #fff; }
+      .c21-stand { background: linear-gradient(135deg, #2ee06a, #128c3b); color: #fff; }
+      .c21-act-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+      .c21-status { text-align: center; font-size: 0.82rem; font-weight: 800; min-height: 22px; margin-bottom: 10px; color: #cbd5e1; }
+      .c21-bet-box { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; }
+      .c21-bet-box label { display: block; font-size: 0.68rem; color: #a0aec0; margin-bottom: 4px; }
+      .c21-bet-box input { width: 100%; background: #071510; border: 1px solid #256e56; color: #fff; padding: 7px 9px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; outline: none; }
+      .c21-start-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcc00, #ff6600); color: #111; font-size: 0.98rem; font-weight: 900; cursor: pointer; }
+      .c21-start-btn:disabled { background: #2c354d; color: #7a869e; cursor: not-allowed; }
+    </style>
 
     <!-- CARD 21 SCREEN -->
     <div class="page-screen" id="card-21-screen">
