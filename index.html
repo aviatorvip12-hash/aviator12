@@ -2899,6 +2899,13 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         }
 
         function openLobby() {
+            try {
+                if (typeof rbSound !== 'undefined') rbSound = false;
+                if (typeof rbAudio !== 'undefined' && rbAudio && typeof rbAudio.close === 'function') {
+                    rbAudio.close().catch(function() {});
+                    rbAudio = null;
+                }
+            } catch (e) {}
             document.querySelectorAll('.page-screen').forEach(scr => scr.classList.remove('active'));
             document.getElementById('lobby-screen').classList.add('active');
             if (typeof updateAnnouncementBars === 'function') updateAnnouncementBars();
@@ -3162,31 +3169,31 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             const prizeRef = db.ref('gamePool/availableBalance');
 
             return gzRunSerial(() => new Promise(resolve => {
-                setTimeout(() => {
-                    Promise.all([
-                        commissionRef.transaction(cur => gzRoundMoney(Math.max(0, Number(cur || 0)) + commissionShare)),
-                        prizeRef.transaction(cur => gzRoundMoney(Math.max(0, Number(cur || 0)) + prizePoolShare))
-                    ]).then(results => {
-                        const commOk = !!(results[0] && results[0].committed);
-                        const prizeOk = !!(results[1] && results[1].committed);
-                        if (!commOk || !prizeOk) {
-                            gzLossSessionsSubmitted.delete(sessionKey);
-                            resolve(false);
-                            return;
-                        }
-                        if (results[0].snapshot) {
-                            gzSharedPool.companyProfit = gzRoundMoney(Math.max(0, Number(results[0].snapshot.val() || 0)));
-                        }
-                        if (results[1].snapshot) {
-                            gzSharedPool.availableBalance = gzRoundMoney(Math.max(0, Number(results[1].snapshot.val() || 0)));
-                        }
-                        gzRenderPoolCommissionUI();
-                        resolve(true);
-                    }).catch(() => {
+                Promise.all([
+                    commissionRef.transaction(cur => gzRoundMoney(Math.max(0, Number(cur || 0)) + commissionShare)),
+                    prizeRef.transaction(cur => gzRoundMoney(Math.max(0, Number(cur || 0)) + prizePoolShare))
+                ]).then(results => {
+                    const commOk = !!(results[0] && results[0].committed);
+                    const prizeOk = !!(results[1] && results[1].committed);
+                    if (!commOk || !prizeOk) {
                         gzLossSessionsSubmitted.delete(sessionKey);
+                        console.warn('gamePool write rejected or uncommitted. Check Firebase database.rules.json for gamePool write permissions.');
                         resolve(false);
-                    });
-                }, 250);
+                        return;
+                    }
+                    if (results[0].snapshot) {
+                        gzSharedPool.companyProfit = gzRoundMoney(Math.max(0, Number(results[0].snapshot.val() || 0)));
+                    }
+                    if (results[1].snapshot) {
+                        gzSharedPool.availableBalance = gzRoundMoney(Math.max(0, Number(results[1].snapshot.val() || 0)));
+                    }
+                    gzRenderPoolCommissionUI();
+                    resolve(true);
+                }).catch((err) => {
+                    gzLossSessionsSubmitted.delete(sessionKey);
+                    console.error('gamePool write error (likely permission_denied in Firebase Rules):', err);
+                    resolve(false);
+                });
             }));
         }
 
@@ -6459,7 +6466,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         db.ref('.info/serverTimeOffset').on('value', snap=>{ rbServerOffset=Number(snap.val()||0); });
         function rbNow(){ return Date.now()+rbServerOffset; }
         function chooseRbColor(c){if(rbSpinning||rbBetLocked)return;rbColor=c;['red','blue','black','white'].forEach(x=>document.getElementById('rb-'+x+'-btn').classList.toggle('chosen',c===x));document.getElementById('rb-status').innerText='নির্বাচিত: '+({red:'🔴 RED',blue:'🔵 BLUE',black:'⚫ BLACK',white:'⚪ WHITE'}[c])}
-        function rbBeep(freq,dur=.09){if(!rbSound)return;try{if(!rbAudio)rbAudio=new(window.AudioContext||window.webkitAudioContext)();if(rbAudio.state==='suspended')rbAudio.resume();const o=rbAudio.createOscillator(),g=rbAudio.createGain();o.connect(g);g.connect(rbAudio.destination);o.frequency.value=freq;o.type='sine';g.gain.value=.045;o.start();o.stop(rbAudio.currentTime+dur)}catch(e){}}
+        function rbBeep(freq,dur=.09){if(!rbSound || !document.getElementById('redblue-game-screen')?.classList.contains('active'))return;try{if(!rbAudio)rbAudio=new(window.AudioContext||window.webkitAudioContext)();if(rbAudio.state==='suspended')rbAudio.resume();const o=rbAudio.createOscillator(),g=rbAudio.createGain();o.connect(g);g.connect(rbAudio.destination);o.frequency.value=freq;o.type='sine';g.gain.value=.045;o.start();o.stop(rbAudio.currentTime+dur)}catch(e){}}
         function toggleRbSound(){rbSound=!rbSound;document.getElementById('rb-sound-btn').innerText=rbSound?'🔊 Sound ON':'🔇 Sound OFF'}
         function rbUpdateCountdown(){const n=document.getElementById('rb-countdown'),s=document.getElementById('rb-round-status'),box=document.querySelector('.rb-live-countdown');if(!n)return;n.innerText=String(rbRoundSeconds);n.classList.toggle('pulse',rbRoundSeconds<=3);if(rbBetLocked){s.innerText='ROUND IN PROGRESS';box.classList.add('locked')}else{s.innerText='BETTING OPEN';box.classList.remove('locked')}}
         function rbStartLiveRound(){
