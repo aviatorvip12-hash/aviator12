@@ -1199,6 +1199,35 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         <button class="av-btn av-btn-logout" id="logout-btn">Exit</button>
     </div>
 
+    <!-- BONUS MODAL (v19: Daily Login ৳4, Next-Day 3% Deposit Reward, Admin Custom Bonuses) -->
+    <div class="av-modal-overlay hidden" id="gz-bonus-modal" style="z-index:200050;">
+      <div class="wd-card" style="max-width:420px;width:92%;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#1c1760,#0d0a33);border:2px solid #ffcc00;color:#fff;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:linear-gradient(90deg,#8a3dff,#5b2bd6);">
+          <h2 style="margin:0;font-size:1.1rem;font-weight:900;">🎁 বোনাস বক্স (Bonus Center)</h2>
+          <button type="button" onclick="gzCloseBonusModal()" style="width:32px;height:32px;border-radius:50%;border:1px solid #fff5;background:#0004;color:#fff;font-size:1rem;cursor:pointer;">✕</button>
+        </div>
+        <div style="padding:14px;max-height:76vh;overflow-y:auto;">
+          <div style="background:rgba(255,204,0,0.1);border:1px dashed #ffcc00;border-radius:12px;padding:9px 12px;font-size:0.78rem;margin-bottom:12px;">
+            <div>সর্বনিম্ন ডিপোজিট শর্ত: <b id="gz-bonus-min-dep-text" style="color:#ffd23f;">৳50</b></div>
+            <div>আপনার মোট ডিপোজিট: <b id="gz-bonus-user-dep" style="color:#35efc1;">৳0.00</b></div>
+          </div>
+
+          <div style="background:rgba(16,185,129,0.12);border:1px solid #10b981;border-radius:14px;padding:11px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div style="font-weight:900;font-size:0.9rem;color:#6ee7b7;">📅 ডেইলি লগইন বোনাস</div>
+              <div style="font-size:0.74rem;color:#d1fae5;">প্রতিদিন ৳4 বোনাস (সর্বনিম্ন ডিপোজিট শর্ত প্রযোজ্য)</div>
+            </div>
+            <button type="button" class="av-btn" style="background:linear-gradient(135deg,#059669,#10b981);padding:8px 14px;font-weight:900;border-radius:10px;" onclick="gzClaimDailyLoginBonus()">Claim ৳4</button>
+          </div>
+
+
+
+          <div style="font-size:0.82rem;font-weight:800;color:#ffd23f;margin-bottom:6px;">অ্যাডমিন থেকে প্রাপ্ত বোনাস</div>
+          <div id="gz-custom-bonus-list"><div style="font-size:0.78rem;color:#94a3b8;text-align:center;padding:8px;">লোড হচ্ছে...</div></div>
+        </div>
+      </div>
+    </div>
+
     <!-- AUTH MODAL -->
     <div class="av-modal-overlay hidden" id="auth-modal">
         <div class="av-glass-card av-modal">
@@ -8453,8 +8482,9 @@ function rbLockAndSpin(){
         }
         
 
+        try { if (typeof renderLobbyCards === 'function') renderLobbyCards(); } catch(e) { console.error('Lobby render error:', e); }
         window.addEventListener('DOMContentLoaded', () => {
-            renderLobbyCards();
+            try { renderLobbyCards(); } catch(e) { console.error('Lobby render error:', e); }
             if (isAviatorOnline()) startAviatorLoopIfOnline(); else setAviatorConnectionUI(false);
             initBkBoardDOM();
             updateBkMultiplierUI();
@@ -9235,6 +9265,23 @@ function rbLockAndSpin(){
  };
  function start(){if(timer)clearInterval(timer);timer=setInterval(()=>window.gzPromoShow(index+1),5000);}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+
+
+<script id="gz-lobby-safety-net">
+(function(){
+  function ensureLobby(){
+    try {
+      var grid = document.getElementById('lobby-games-grid');
+      if (grid && grid.children.length === 0 && typeof renderLobbyCards === 'function') {
+        renderLobbyCards();
+      }
+    } catch(e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureLobby);
+  else ensureLobby();
+  setTimeout(ensureLobby, 600);
 })();
 </script>
 
