@@ -2908,7 +2908,173 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             return next;
         }
 
-// ===== SHARED PRIZE POOL & 1% COMMISSION FILTER ENGINE (STRICT POOL CAP) =====
+// ===== v19: DAILY DEPOSIT CAP (৳1,000), CONFIGURABLE MIN DEPOSIT GATE, 6 AM 3% REWARD & ৳4 DAILY LOGIN BONUS =====
+        const GZ_DAILY_DEPOSIT_LIMIT = 1000;
+        let GZ_MIN_DEPOSIT_FOR_BONUS = 50;
+        const GZ_DEPOSIT_REWARD_RATE = 0.03; // ৳30 per ৳1,000
+        const GZ_DAILY_LOGIN_BONUS = 4;
+
+        db.ref('config/bonusMinDeposit').on('value', function(snap) {
+            const v = Number(snap.val());
+            if (Number.isFinite(v) && v >= 0) GZ_MIN_DEPOSIT_FOR_BONUS = v;
+            if (typeof gzRenderBonusModal === 'function') gzRenderBonusModal();
+        }, function() {});
+
+        function gzOpenBonusModal() {
+            const m = document.getElementById('gz-bonus-modal');
+            if (m) { m.classList.remove('hidden'); gzRenderBonusModal(); }
+        }
+        function gzOpenFairPlayModal() {
+            const m = document.getElementById('gz-fairplay-modal');
+            if (m) m.classList.remove('hidden');
+        }
+        function gzCloseFairPlayModal() {
+            const m = document.getElementById('gz-fairplay-modal');
+            if (m) m.classList.add('hidden');
+        }
+        function gzCloseBonusModal() {
+            const m = document.getElementById('gz-bonus-modal');
+            if (m) m.classList.add('hidden');
+        }
+        function gzRenderBonusModal() {
+            const minDep = Number(GZ_MIN_DEPOSIT_FOR_BONUS || 50);
+            const elMin = document.getElementById('gz-bonus-min-dep-text');
+            if (elMin) elMin.textContent = '৳' + minDep;
+            const listEl = document.getElementById('gz-custom-bonus-list');
+            if (!listEl || !currentUser) return;
+            db.ref('users/' + currentUser.uid).once('value').then(function(snap) {
+                const u = snap.val() || {};
+                const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                const elUserDep = document.getElementById('gz-bonus-user-dep');
+                if (elUserDep) elUserDep.textContent = '৳' + totalDep.toFixed(2);
+                const nowMs = (typeof getAviatorServerNow === 'function' ? getAviatorServerNow() : Date.now());
+                const bonuses = u.bonuses || {};
+                const pending = Object.entries(bonuses).filter(([, b]) => b && b.status === 'pending' && (!b.expiresAt || Number(b.expiresAt) > nowMs));
+                const badge = document.getElementById('bonus-count-badge');
+                const totalCount = pending.length + 1; // +1 for Daily Login ৳4 (3% auto-claims at 6 AM)
+                if (badge) { badge.style.display = 'inline-block'; badge.textContent = String(totalCount); }
+                if (!pending.length) {
+                    listEl.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;text-align:center;padding:8px;">কোনো অতিরিক্ত অ্যাডমিন বোনাস নেই।</div>';
+                    return;
+                }
+                listEl.innerHTML = pending.map(([bid, b]) => {
+                    const reqDep = (b.minDepositRequired !== undefined && b.minDepositRequired !== null && Number.isFinite(Number(b.minDepositRequired))) ? Number(b.minDepositRequired) : minDep;
+                    const amt = Number(b.amount || 0).toFixed(2);
+                    return `<div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,204,0,0.3);border-radius:12px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <div>
+                            <div style="font-weight:800;font-size:0.86rem;color:#ffd23f;">${String(b.title || 'Bonus')}</div>
+                            <div style="font-size:0.74rem;color:#cbd5e1;">পরিমাণ: <b>৳${amt}</b> • শর্ত: সর্বনিম্ন ৳${reqDep} ডিপোজিট</div>
+                        </div>
+                        <button type="button" class="av-btn" style="background:linear-gradient(135deg,#059669,#10b981);padding:7px 12px;font-weight:900;border-radius:10px;" onclick="gzClaimCustomBonus('${bid}')">Claim</button>
+                    </div>`;
+                }).join('');
+            }).catch(function() {});
+        }
+        async function gzClaimCustomBonus(bonusId) {
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const userRef = db.ref('users/' + currentUser.uid);
+            let outcome = { ok: false, msg: '' };
+            await userRef.transaction(function(u) {
+                if (!u || !u.bonuses || !u.bonuses[bonusId]) return;
+                const b = u.bonuses[bonusId];
+                if (b.status !== 'pending') return;
+                const minDep = (b.minDepositRequired !== undefined && b.minDepositRequired !== null && Number.isFinite(Number(b.minDepositRequired))) ? Number(b.minDepositRequired) : Number(GZ_MIN_DEPOSIT_FOR_BONUS || 50);
+                const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                if (totalDep < minDep) {
+                    outcome = { ok: false, msg: 'এই বোনাস ক্লেইম করতে সর্বনিম্ন ৳' + minDep + ' ডিপোজিট করতে হবে!' };
+                    return;
+                }
+                const amtCents = gzToCents(b.amount || 0);
+                u.balance = gzFromCents(Math.max(0, gzToCents(u.balance || 0)) + amtCents);
+                b.status = 'claimed';
+                b.claimedAt = Date.now();
+                u.bonuses[bonusId] = b;
+                outcome = { ok: true, msg: '✅ বোনাস ৳' + gzFromCents(amtCents).toFixed(2) + ' আপনার মেইন ব্যালেন্সে যোগ হয়েছে!' };
+                return u;
+            });
+            alert(outcome.msg || 'বোনাস ক্লেইম করা যায়নি।');
+            gzRenderBonusModal();
+        }
+
+        function gzGetDhakaNowParts(nowMs) {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Dhaka',
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', hour12: false
+            }).formatToParts(new Date(nowMs || Date.now()));
+            const get = t => (parts.find(p => p.type === t) || {}).value || '00';
+            return {
+                dateKey: `${get('year')}-${get('month')}-${get('day')}`,
+                hour: Number(get('hour')),
+                minute: Number(get('minute'))
+            };
+        }
+
+        function gzGetBonusCycleKey(nowMs) {
+            // Cycle rolls over every day at 06:00 AM Asia/Dhaka
+            const shiftedMs = (nowMs || Date.now()) - (6 * 60 * 60 * 1000);
+            return gzGetDhakaNowParts(shiftedMs).dateKey;
+        }
+
+        function gzHasMinDepositForBonus(userData) {
+            const u = userData || {};
+            const totalApproved = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+            return totalApproved >= GZ_MIN_DEPOSIT_FOR_BONUS;
+        }
+
+        async function gzClaimDailyLoginBonus() {
+            if (!currentUser) return alert('প্রথমে Login করুন!');
+            const nowMs = (typeof getAviatorServerNow === 'function' ? getAviatorServerNow() : Date.now());
+            const dateKey = gzGetDhakaNowParts(nowMs).dateKey;
+            const userRef = db.ref('users/' + currentUser.uid);
+            try {
+                let outcome = { ok: false, msg: '' };
+                const tx = await userRef.transaction(function(u) {
+                    if (!u) return u;
+                    const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                    if (totalDep < GZ_MIN_DEPOSIT_FOR_BONUS) {
+                        outcome = { ok: false, msg: 'এই বোনাস নিতে সর্বনিম্ন ৳' + GZ_MIN_DEPOSIT_FOR_BONUS + ' ডিপোজিট করতে হবে!' };
+                        return; // abort
+                    }
+                    const dl = u.dailyLoginBonus || {};
+                    if (dl.lastClaimDate === dateKey) {
+                        outcome = { ok: false, msg: 'আজকের ৳4 লগইন বোনাস ইতিমধ্যেই নিয়েছেন।' };
+                        return; // abort
+                    }
+                    u.balance = gzFromCents(Math.max(0, gzToCents(u.balance || 0)) + gzToCents(GZ_DAILY_LOGIN_BONUS));
+                    u.dailyLoginBonus = { lastClaimDate: dateKey, totalClaimed: gzFromCents(gzToCents(dl.totalClaimed || 0) + gzToCents(GZ_DAILY_LOGIN_BONUS)), updatedAt: nowMs };
+                    outcome = { ok: true, msg: '✅ আজকের ৳4 লগইন বোনাস ব্যালেন্সে যোগ হয়েছে!' };
+                    return u;
+                });
+                alert(outcome.msg || (tx.committed ? '✅ বোনাস যোগ হয়েছে!' : 'বোনাস নেওয়া যায়নি।'));
+            } catch (e) {
+                alert('ত্রুটি: ' + (e.message || e));
+            }
+        }
+
+        async function gzAutoClaim6AMDepositReward() {
+            if (!currentUser) return { ok: false, reason: 'no_user' };
+            const nowMs = (typeof getAviatorServerNow === 'function' ? getAviatorServerNow() : Date.now());
+            const cycleKey = gzGetBonusCycleKey(nowMs);
+            const parts = gzGetDhakaNowParts(nowMs);
+            if (parts.hour < 6) return { ok: false, reason: 'before_6am' };
+
+            const userRef = db.ref('users/' + currentUser.uid);
+            let rewardAdded = 0;
+            const tx = await userRef.transaction(function(u) {
+                if (!u) return u;
+                const totalDep = Number(u.totalApprovedDeposits || u.approvedDepositTotal || 0);
+                if (totalDep <= 0) return;
+                const rLog = u.dailyDepositReward || {};
+                if (rLog.lastCycleKey === cycleKey) return; // already claimed today after 6 AM
+                // Disabled automatic silent client credit so balance never changes unexpectedly
+                return;
+            });
+            return { ok: !!tx.committed, reward: rewardAdded, cycleKey: cycleKey };
+        }
+
+        
+        // ===== SHARED PRIZE POOL & 1% COMMISSION FILTER ENGINE (STRICT POOL CAP) =====
         let gzSharedPool = { availableBalance: 0, companyProfit: 0 };
 
         function gzRenderPoolCommissionUI() {
@@ -4171,6 +4337,22 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 // other transactions run on users/{uid} and need it cached locally; without this listener
                 // they receive null on the first pass and abort ("bet could not be placed").
                 userDbRef = db.ref('users/' + user.uid);
+                db.ref('adminRequests/deposits').orderByChild('uid').equalTo(user.uid).limitToLast(5).on('value', function(dsnap) {
+                    const dval = dsnap.val() || {};
+                    const items = Object.values(dval).sort((a,b) => (b.timestamp||0) - (a.timestamp||0));
+                    const latest = items[0];
+                    if (latest && depositMsg) {
+                        const st = String(latest.status || 'pending');
+                        const amt = Number(latest.amount || 0).toFixed(2);
+                        if (st === 'approved' || st === 'completed') {
+                            depositMsg.style.color = '#81c784';
+                            depositMsg.innerText = '✅ ডিপোজিট অনুমোদিত: ৳' + amt + ' (বোনাস ক্লেইম সক্রিয়)';
+                        } else if (st === 'rejected') {
+                            depositMsg.style.color = '#ef9a9a';
+                            depositMsg.innerText = '❌ ডিপোজিট বাতিল: ৳' + amt;
+                        }
+                    }
+                }, function() {});
 
                 userDbRef.on('value', function(snapshot) {
                     const data = snapshot.val();
@@ -8876,7 +9058,7 @@ function rbLockAndSpin(){
       document.getElementById('gz-member-close')?.addEventListener('click',closeMember);
       memberPanel?.addEventListener('click',e=>{if(e.target===memberPanel)closeMember()});
       document.getElementById('gz-member-home')?.addEventListener('click',()=>{closeMember();mode='hot';filter();window.scrollTo({top:0,behavior:'smooth'});document.querySelectorAll('.gz-tab').forEach(x=>x.classList.toggle('active',x.dataset.gzTab==='hot'))});
-      document.getElementById('gz-member-bonus')?.addEventListener('click',()=>{closeMember();document.getElementById('bonus-btn')?.click()});
+      document.getElementById('gz-member-bonus')?.addEventListener('click',()=>{closeMember();if(typeof gzOpenBonusModal==='function')gzOpenBonusModal();else document.getElementById('bonus-btn')?.click()});
       document.getElementById('gz-member-help')?.addEventListener('click',()=>{closeMember();document.getElementById('help-center-btn')?.click()});
       document.getElementById('gz-member-logout')?.addEventListener('click',()=>{
         closeMember();
