@@ -2924,17 +2924,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         const auth = firebase.auth();
         const db = firebase.database();
 
-                
-        function gzToCents(val) {
-            const n = Number(val);
-            if (!Number.isFinite(n)) return 0;
-            return Math.round((n + Number.EPSILON) * 100);
-        }
-        function gzFromCents(cents) {
-            return Number((Math.round(Number(cents) || 0) / 100).toFixed(2));
-        }
-
-        function gzRoundMoney(val) {
+                function gzRoundMoney(val) {
             const n = Number(val);
             if (!Number.isFinite(n)) return 0;
             return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -5088,14 +5078,15 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                             // Bonus turnover status never bypasses the shared-fund payout limit.
                             // Deduct profit strictly from shared prize pool; if pool has less, adjust user balance difference
                             let approvedProfit = 0;
+                            const needProfit = gzRoundMoney(profitPart);
                             db.ref('gamePool/availableBalance').transaction(cur => {
-                                const avail = Math.max(0, Number(cur || 0));
-                                approvedProfit = avail >= profitPart ? Number(profitPart.toFixed(2)) : 0;
-                                return Number(Math.max(0, avail - approvedProfit).toFixed(2));
+                                const avail = gzRoundMoney(Math.max(0, Number(cur || 0)));
+                                approvedProfit = avail >= needProfit ? needProfit : 0;
+                                return gzRoundMoney(Math.max(0, avail - approvedProfit));
                             }, (poolErr, poolOk) => {
-                                const finalApprovedProfit = (poolOk && !poolErr) ? Math.min(profitPart, approvedProfit) : 0;
-                                const overCredited = Number(Math.max(0, profitPart - finalApprovedProfit).toFixed(2));
-                                const finalPayout = Number((betStake + finalApprovedProfit).toFixed(2));
+                                const finalApprovedProfit = (poolOk && !poolErr) ? Math.min(needProfit, approvedProfit) : 0;
+                                const overCredited = gzRoundMoney(Math.max(0, needProfit - finalApprovedProfit));
+                                const finalPayout = gzRoundMoney(betStake + finalApprovedProfit);
                                 if (overCredited > 0) {
                                     db.ref('users/' + uid + '/balance').transaction(b => Number(Math.max(0, Number(b || 0) - overCredited).toFixed(2))).catch(() => {});
                                     db.ref('users/' + uid + '/aviatorBets/' + roundKey + '/payout').set(finalPayout).catch(() => {});
