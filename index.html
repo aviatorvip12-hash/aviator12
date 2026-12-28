@@ -3149,8 +3149,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
         const gzLossSessionsSubmitted = new Set();
         function gzPoolRecordLoss(netLossAmount, gameSessionId) {
-            const loss = gzRoundMoney(netLossAmount || 0);
-            if (!(Number.isFinite(loss) && loss > 0)) {
+            const lossCents = Math.max(0, gzToCents(netLossAmount || 0));
+            if (!(lossCents > 0)) {
                 return Promise.resolve(false);
             }
             if (!auth.currentUser) {
@@ -3162,39 +3162,46 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             }
             gzLossSessionsSubmitted.add(sessionKey);
 
-            const commissionShare = gzRoundMoney(loss * 0.01);
-            const prizePoolShare = gzRoundMoney(loss - commissionShare);
+            // Exact integer-cent split so 1% + 99% always equals 100% of netLoss
+            const commissionCents = Math.round(lossCents * 0.01);
+            const prizePoolCents = lossCents - commissionCents;
+            const commissionShare = gzFromCents(commissionCents);
+            const prizePoolShare = gzFromCents(prizePoolCents);
 
             const commissionRef = db.ref('gamePool/companyProfit');
             const prizeRef = db.ref('gamePool/availableBalance');
 
-            return gzRunSerial(() => new Promise(resolve => {
-                Promise.all([
-                    commissionRef.transaction(cur => gzRoundMoney(Math.max(0, Number(cur || 0)) + commissionShare)),
-                    prizeRef.transaction(cur => gzRoundMoney(Math.max(0, Number(cur || 0)) + prizePoolShare))
-                ]).then(results => {
-                    const commOk = !!(results[0] && results[0].committed);
-                    const prizeOk = !!(results[1] && results[1].committed);
-                    if (!commOk || !prizeOk) {
-                        gzLossSessionsSubmitted.delete(sessionKey);
-                        console.warn('gamePool write rejected or uncommitted. Check Firebase database.rules.json for gamePool write permissions.');
-                        resolve(false);
-                        return;
+            return gzRunSerial(async () => {
+                let commOk = false;
+                let prizeOk = false;
+                try {
+                    const commRes = await commissionRef.transaction(cur => gzFromCents(Math.max(0, gzToCents(cur || 0)) + commissionCents));
+                    commOk = !!(commRes && commRes.committed);
+                    if (commRes && commRes.snapshot) {
+                        gzSharedPool.companyProfit = gzFromCents(Math.max(0, gzToCents(commRes.snapshot.val() || 0)));
                     }
-                    if (results[0].snapshot) {
-                        gzSharedPool.companyProfit = gzRoundMoney(Math.max(0, Number(results[0].snapshot.val() || 0)));
+                } catch (err) {
+                    console.error('gamePool/companyProfit write error:', err);
+                }
+
+                try {
+                    const prizeRes = await prizeRef.transaction(cur => gzFromCents(Math.max(0, gzToCents(cur || 0)) + prizePoolCents));
+                    prizeOk = !!(prizeRes && prizeRes.committed);
+                    if (prizeRes && prizeRes.snapshot) {
+                        gzSharedPool.availableBalance = gzFromCents(Math.max(0, gzToCents(prizeRes.snapshot.val() || 0)));
                     }
-                    if (results[1].snapshot) {
-                        gzSharedPool.availableBalance = gzRoundMoney(Math.max(0, Number(results[1].snapshot.val() || 0)));
-                    }
-                    gzRenderPoolCommissionUI();
-                    resolve(true);
-                }).catch((err) => {
+                } catch (err) {
+                    console.error('gamePool/availableBalance write error:', err);
+                }
+
+                if (!commOk || !prizeOk) {
                     gzLossSessionsSubmitted.delete(sessionKey);
-                    console.error('gamePool write error (likely permission_denied in Firebase Rules):', err);
-                    resolve(false);
-                });
-            }));
+                    console.warn('gamePool partial/failed write:', { commOk, prizeOk, commissionShare, prizePoolShare, sessionKey });
+                    return false;
+                }
+                gzRenderPoolCommissionUI();
+                return true;
+            });
         }
 
         // Strict rule: a player can NEVER win more than the current Shared Prize Pool balance.
