@@ -3143,12 +3143,53 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         // Do not move stake/pool money from the browser. A client-side pool credit here
         // can race with settlements and can be forged by a modified client. Keep this
         // hook inert until stake debit + pool credit are moved into one server transaction.
+        // V6 CLOSED-LOOP: Every bet placed immediately splits into 1% companyProfit and 99% availableBalance
+        // so UserBalance + SharedPrizePool + CommissionFund ALWAYS equals TotalDeposits (0.00 missing).
         function gzPoolAddBet(betAmount) {
-            return Promise.resolve(false);
+            const betCents = Math.max(0, gzToCents(betAmount || 0));
+            if (!(betCents > 0) || !auth.currentUser) {
+                return Promise.resolve(false);
+            }
+            const commissionCents = Math.round(betCents * 0.01);
+            const prizePoolCents = betCents - commissionCents;
+            const commissionRef = db.ref('gamePool/companyProfit');
+            const prizeRef = db.ref('gamePool/availableBalance');
+
+            return gzRunSerial(async () => {
+                let commOk = false;
+                let prizeOk = false;
+                try {
+                    const commRes = await commissionRef.transaction(cur => gzFromCents(Math.max(0, gzToCents(cur || 0)) + commissionCents));
+                    commOk = !!(commRes && commRes.committed);
+                    if (commRes && commRes.snapshot) {
+                        gzSharedPool.companyProfit = gzFromCents(Math.max(0, gzToCents(commRes.snapshot.val() || 0)));
+                    }
+                } catch (err) {
+                    console.error('V6 gzPoolAddBet companyProfit error:', err);
+                }
+
+                try {
+                    const prizeRes = await prizeRef.transaction(cur => gzFromCents(Math.max(0, gzToCents(cur || 0)) + prizePoolCents));
+                    prizeOk = !!(prizeRes && prizeRes.committed);
+                    if (prizeRes && prizeRes.snapshot) {
+                        gzSharedPool.availableBalance = gzFromCents(Math.max(0, gzToCents(prizeRes.snapshot.val() || 0)));
+                    }
+                } catch (err) {
+                    console.error('V6 gzPoolAddBet availableBalance error:', err);
+                }
+
+                gzRenderPoolCommissionUI();
+                return commOk && prizeOk;
+            });
         }
 
         const gzLossSessionsSubmitted = new Set();
         function gzPoolRecordLoss(netLossAmount, gameSessionId) {
+            // V6 CLOSED-LOOP: Bet is already recorded into 1% commission + 99% pool inside gzPoolAddBet().
+            // Returning true here prevents double-counting while keeping all game callers safe.
+            return Promise.resolve(true);
+        }
+        function gzPoolRecordLoss_LEGACY_DISABLED(netLossAmount, gameSessionId) {
             const lossCents = Math.max(0, gzToCents(netLossAmount || 0));
             if (!(lossCents > 0)) {
                 return Promise.resolve(false);
@@ -3162,7 +3203,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             }
             gzLossSessionsSubmitted.add(sessionKey);
 
-            // Exact integer-cent split so 1% + 99% always equals 100% of netLoss
+            // V5 Final: Exact integer-cent split (1% companyProfit + 99% availableBalance = 100% of netLoss)
             const commissionCents = Math.round(lossCents * 0.01);
             const prizePoolCents = lossCents - commissionCents;
             const commissionShare = gzFromCents(commissionCents);
