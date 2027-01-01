@@ -3149,19 +3149,75 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
         // hook inert until stake debit + pool credit are moved into one server transaction.
         // V6 CLOSED-LOOP: Every bet placed immediately splits into 1% companyProfit and 99% availableBalance
         // so UserBalance + SharedPrizePool + CommissionFund ALWAYS equals TotalDeposits (0.00 missing).
-        function gzPoolAddBet(betAmount) {
+
+        // ===== V10 AUDIT LEDGER (BET CHART) — For reconciliation only, never double-credits gamePool =====
+        function gzLogBetLedger(betKey, gameName, stakeAmount, status, payoutAmount, extra) {
+            try {
+                if (!auth.currentUser) return Promise.resolve(false);
+                const uid = auth.currentUser.uid;
+                const safeKey = gzSanitizeKey(betKey || ('bet_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)));
+                const stakeCents = Math.max(0, gzToCents(stakeAmount || 0));
+                const payoutCents = Math.max(0, gzToCents(payoutAmount || 0));
+                const entry = Object.assign({
+                    betId: safeKey,
+                    game: String(gameName || 'Unknown'),
+                    stake: gzFromCents(stakeCents),
+                    payout: gzFromCents(payoutCents),
+                    netResult: gzFromCents(payoutCents - stakeCents),
+                    status: String(status || 'placed'),
+                    poolSettledAt: Date.now(),
+                    updatedAt: Date.now()
+                }, extra || {});
+                return db.ref('users/' + uid + '/ledger/' + safeKey).update(entry).catch(err => {
+                    console.warn('V10 ledger log skipped:', err);
+                });
+            } catch (e) {
+                return Promise.resolve(false);
+            }
+        }
+
+        const gzProcessedPoolBets = new Set();
+        function gzSanitizeKey(raw) {
+            return String(raw || '').replace(/[.#$\[\]/]/g, '_').slice(0, 80);
+        }
+
+        // V9 HARDENED CLOSED-LOOP:
+        // 1) Idempotent per-bet guard (memory + Firebase processedBets marker) so retries/multi-tabs cannot inflate pool/commission.
+        // 2) Exact integer-cent 1% commission + 99% pool split with poolCap spillover into overflowReserve.
+        function gzPoolAddBet(betAmount, betKey) {
             const betCents = Math.max(0, gzToCents(betAmount || 0));
             if (!(betCents > 0) || !auth.currentUser) {
                 return Promise.resolve(false);
             }
+            const uid = auth.currentUser.uid;
+            const safeKey = gzSanitizeKey(betKey || ('bet_' + uid + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8)));
+            if (gzProcessedPoolBets.has(safeKey)) {
+                return Promise.resolve(true);
+            }
+            gzProcessedPoolBets.add(safeKey);
+
             const commissionCents = Math.round(betCents * 0.01);
             const prizePoolCents = betCents - commissionCents;
             const commissionRef = db.ref('gamePool/companyProfit');
             const prizeRef = db.ref('gamePool/availableBalance');
             const overflowRef = db.ref('gamePool/overflowReserve');
             const capRef = db.ref('gamePool/poolCap');
+            const markerRef = db.ref('gamePool/processedBets/' + uid + '/' + safeKey);
 
             return gzRunSerial(async () => {
+                try {
+                    const markRes = await markerRef.transaction(cur => {
+                        if (cur) return; // already processed
+                        return { betCents, commissionCents, prizePoolCents, at: Date.now() };
+                    });
+                    if (!markRes || !markRes.committed) {
+                        return true;
+                    }
+                } catch (markErr) {
+                    // If processedBets path is blocked by rules, continue with in-memory idempotency guard
+                    console.warn('processedBets marker fallback:', markErr);
+                }
+
                 let commOk = false;
                 let prizeOk = false;
                 let capCents = null;
@@ -3174,13 +3230,16 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 } catch (e) {}
 
                 try {
-                    const commRes = await commissionRef.transaction(cur => gzFromCents(Math.max(0, gzToCents(cur || 0)) + commissionCents));
+                    const commRes = await commissionRef.transaction(cur => {
+                        const curCents = Math.max(0, gzToCents(cur || 0));
+                        return gzFromCents(curCents + commissionCents);
+                    });
                     commOk = !!(commRes && commRes.committed);
                     if (commRes && commRes.snapshot) {
                         gzSharedPool.companyProfit = gzFromCents(Math.max(0, gzToCents(commRes.snapshot.val() || 0)));
                     }
                 } catch (err) {
-                    console.error('V7 gzPoolAddBet companyProfit error:', err);
+                    console.error('V9 gzPoolAddBet companyProfit error:', err);
                 }
 
                 let overflowCents = 0;
@@ -3208,9 +3267,21 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                         }
                     }
                 } catch (err) {
-                    console.error('V7 gzPoolAddBet availableBalance/overflow error:', err);
+                    console.error('V9 gzPoolAddBet availableBalance/overflow error:', err);
                 }
 
+                if (!commOk || !prizeOk) {
+                    gzProcessedPoolBets.delete(safeKey);
+                    try { await markerRef.remove(); } catch (_) {}
+                }
+
+                if (commOk && prizeOk) {
+                    gzLogBetLedger(safeKey, 'GameBet', betAmount, 'pool_added', 0, {
+                        commission: gzFromCents(commissionCents),
+                        toPrizePool: gzFromCents(Math.max(0, prizePoolCents - overflowCents)),
+                        toOverflow: gzFromCents(overflowCents)
+                    });
+                }
                 gzRenderPoolCommissionUI();
                 return commOk && prizeOk;
             });
@@ -3330,6 +3401,11 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
 
                     if (firstRes && firstRes.snapshot) {
                         gzSharedPool.availableBalance = gzRoundMoney(Math.max(0, Number(firstRes.snapshot.val() || 0)));
+                    }
+                    if (actualWin > 0) {
+                        gzLogBetLedger('win_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), 'WinPayout', 0, 'won', actualWin, {
+                            requestedWin: want
+                        });
                     }
                     gzRenderPoolCommissionUI();
                     onResult(actualWin);
@@ -5147,7 +5223,7 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                 }).then(function(result) {
                     isProcessingBet = false;
                     if (result.committed) {
-                        gzPoolAddBet(betAmt);
+                        gzPoolAddBet(betAmt, 'av_' + currentRoundIndex);
                         if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(betAmt, 'Aviator');
                         syncLocalAviatorBet(currentRoundIndex, (result.snapshot.val().aviatorBets || {})[roundKey]);
                         publishLiveBet(currentRoundIndex, {amount: Number(betAmt.toFixed(2)), status: 'active'});
@@ -5428,7 +5504,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     statusEl.style.color = "#ff3333";
                     return;
                 }
-                gzPoolAddBet(activeBet);
+                const bkKey = db.ref('users/' + currentUser.uid + '/gameSessions').push().key || ('bk_' + Date.now());
+                gzPoolAddBet(activeBet, bkKey);
                 if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(activeBet, 'Boxing King');
                 startBkSpinSequence(activeBet);
             });
@@ -5875,7 +5952,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
                     statusEl.style.color = "#ff3333";
                     return;
                 }
-                gzPoolAddBet(activeBet);
+                const fkKey = db.ref('users/' + currentUser.uid + '/gameSessions').push().key || ('fk_' + Date.now());
+                gzPoolAddBet(activeBet, fkKey);
                 if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(activeBet, 'Flag King');
                 startFkSpinSequence(activeBet);
             });
@@ -6423,8 +6501,8 @@ body{background:radial-gradient(ellipse at top,#14736b 0,#064748 48%,#032e39 100
             if(cgConfig.testMode){startCgSpinSequence(activeBet);return}
             db.ref('users/'+currentUser.uid+'/balance').transaction(cur=>{if(Number(cur||0)>=activeBet)return Number(cur||0)-activeBet},(err,ok)=>{
                 if(!ok){cgSpinning=false;setCgControls(false);cgSetStatus('পর্যাপ্ত কয়েন নেই! 😢','#ff3333');return}
-                gzPoolAddBet(activeBet);
-                cgPaidSessionId = db.ref('users/' + currentUser.uid + '/gameSessions').push().key;
+                cgPaidSessionId = db.ref('users/' + currentUser.uid + '/gameSessions').push().key || ('cg_' + Date.now());
+                gzPoolAddBet(activeBet, cgPaidSessionId);
                 if (typeof window.gzRecordBonusTurnover === 'function') window.gzRecordBonusTurnover(activeBet, 'Color Gems');
                 startCgSpinSequence(activeBet);
             });
